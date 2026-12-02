@@ -4880,11 +4880,16 @@ function initSloganRing() {
   // Every line gets a start delay; only [data-slogan-split] lines (the
   // big title) are split into letters — the subtitle fades in line by
   // line, since the per-letter version lagged there.
+  // The subtitle's 2nd line follows its 1st line closely (150ms instead
+  // of the full line gap) so the subtitle reads as one beat.
+  let lineDelay = SLOGAN_RING_FIRST_LINE_DELAY_MS;
   section.querySelectorAll(".slogan-ring__line").forEach((line, lineIndex) => {
-    line.style.setProperty(
-      "--line-delay",
-      `${SLOGAN_RING_FIRST_LINE_DELAY_MS + lineIndex * SLOGAN_RING_LINE_GAP_MS}ms`
-    );
+    if (lineIndex > 0) {
+      const prev = line.previousElementSibling;
+      const inSubAfterFirst = line.closest(".slogan-ring__sub") && prev;
+      lineDelay += inSubAfterFirst ? 150 : SLOGAN_RING_LINE_GAP_MS;
+    }
+    line.style.setProperty("--line-delay", `${lineDelay}ms`);
   });
   section.querySelectorAll("[data-slogan-split]").forEach((line) => {
     const text = line.textContent.trim();

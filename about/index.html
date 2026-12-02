@@ -447,16 +447,40 @@
   </section>
 
   <!-- ============ QUOTE / SLOGAN ============ -->
-  <!-- Plain text version again, per explicit request (reverting the
-       Slogan.jpg photo + mosaic-reveal treatment) — exact copy of
-       index.html's own .slogan-preview markup. See that file's own
-       comment above it, and .slogan-preview in style.css, for the reveal
-       mechanics. -->
-  <section class="slogan-preview">
-    <p class="slogan-preview__text">
-      <span class="split-cta__text-line"><em>Empowering</em> voices</span>
-      <span class="split-cta__text-line">previously <em>unheard</em></span>
-    </p>
+  <!-- Ring version — exact copy of index.html's own .slogan-ring markup.
+       See that file's comment above it, and initSloganRing() in main.js,
+       for how it works. Keep all three copies in sync. -->
+  <section class="slogan-ring">
+    <div class="slogan-ring__stage">
+      <div class="slogan-ring__ring" aria-hidden="true">
+        <img class="slogan-ring__item" src="/assets/images/slogan-ring/tile-7.webp" alt="" style="--x: 313.34; --y: 0; --w: 124.263; --order: 0" />
+        <span class="slogan-ring__item slogan-ring__asterisk" style="--x: 485.47; --y: 67.62; --w: 124.811; --h: 126.706; --order: 1">
+          <img src="/assets/images/slogan-ring/asterisk-1.svg" alt="" style="--iw: 86.5242; --rot: 34.87deg" />
+        </span>
+        <img class="slogan-ring__item" src="/assets/images/slogan-ring/tile-3.webp" alt="" style="--x: 571; --y: 228.66; --w: 130.259; --order: 2" />
+        <span class="slogan-ring__item slogan-ring__asterisk" style="--x: 559.18; --y: 406.63; --w: 141.79; --h: 142.929; --order: 3">
+          <img src="/assets/images/slogan-ring/asterisk-4.svg" alt="" style="--iw: 107.785; --rot: -48.32deg" />
+        </span>
+        <img class="slogan-ring__item" src="/assets/images/slogan-ring/tile-5.webp" alt="" style="--x: 418; --y: 537.66; --w: 154.581; --order: 4" />
+        <img class="slogan-ring__item" src="/assets/images/slogan-ring/tile-6.webp" alt="" style="--x: 249.17; --y: 593.66; --w: 131.18; --order: 5" />
+        <img class="slogan-ring__item" src="/assets/images/slogan-ring/tile-2.webp" alt="" style="--x: 66; --y: 501.66; --w: 157.753; --order: 6" />
+        <span class="slogan-ring__item slogan-ring__asterisk" style="--x: 0.05; --y: 359.92; --w: 117.045; --h: 112.152; --order: 7">
+          <img src="/assets/images/slogan-ring/asterisk-3.svg" alt="" style="--iw: 79.4715; --rot: 62.83deg" />
+        </span>
+        <img class="slogan-ring__item" src="/assets/images/slogan-ring/tile-4.webp" alt="" style="--x: 0; --y: 164.66; --w: 145.432; --order: 8" />
+        <img class="slogan-ring__item" src="/assets/images/slogan-ring/tile-1.webp" alt="" style="--x: 111.63; --y: 14.74; --w: 165.262; --order: 9" />
+      </div>
+      <div class="slogan-ring__copy">
+        <p class="slogan-ring__title">
+          <span class="slogan-ring__line" data-slogan-split>Empowering voices</span>
+          <span class="slogan-ring__line slogan-ring__line--muted" data-slogan-split>previously unheard.</span>
+        </p>
+        <p class="slogan-ring__sub">
+          <span class="slogan-ring__line">Be part of the conversation,</span>
+          <span class="slogan-ring__line">one word at a time.</span>
+        </p>
+      </div>
+    </div>
   </section>
 
   <!-- ============ PARTNER LOGOS ============ -->
@@ -537,6 +561,6 @@
   </footer>
 
     <script src="https://unpkg.com/lenis@1.3.26/dist/lenis.min.js" async onload="window.dispatchEvent(new Event('lenisready'))"></script>
-    <script src="/js/main.js?v=279" defer></script>
+    <script src="/js/main.js?v=280" defer></script>
 </body>
 </html>
