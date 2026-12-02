@@ -206,7 +206,12 @@ html {
    hover-only reveal elsewhere in this file — a touch tablet at desktop
    width should still get the native bounce back, same as a phone. */
 @media (hover: hover) {
-  html {
+  /* html.lenis only (the class Lenis adds while it's running): this was
+     only ever needed because the bounce fought Lenis. Safari doesn't run
+     Lenis any more (see initLuxuryScroll()), and with plain native
+     scrolling, killing the bounce just made every scroll to the top or
+     bottom stop dead against a wall, reported as "stops too early". */
+  html.lenis {
     overscroll-behavior-y: none;
   }
 }
@@ -243,7 +248,7 @@ body {
 /* See html's own (hover: hover)-scoped override above — same reasoning,
    just the body side of the same property. */
 @media (hover: hover) {
-  body {
+  html.lenis body {
     overscroll-behavior-y: none;
   }
 }
@@ -2560,7 +2565,7 @@ main {
      threshold where the eye can actually register a change. Bumped up so
      it registers sooner without the curve/duration needing to change. */
   filter: brightness(1.07);
-  transition: opacity 0.7s ease-out, filter 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+  transition: opacity 0.35s ease-out, filter 0.6s cubic-bezier(0.25, 1, 0.5, 1);
   transition-delay: var(--reveal-delay, 0ms), 0s;
 }
 /* Body text stays --color-tan (beige) even on dark/colored backgrounds —
@@ -2897,6 +2902,26 @@ main {
   -webkit-mask-repeat: repeat;
   mask-repeat: repeat;
 }
+/* The one wobbling diamond per checker tile, added at a random cell by
+   initDecorativeBoil() in main.js. The cell's --checker-a fill hides the
+   real (masked) diamond underneath, and the diamond drawn on top in
+   --checker-b is what wobbles. Size = one cell of the 7x7 grid above. */
+.square__checker-boil {
+  position: absolute;
+  width: calc(100% / 7);
+  height: calc(100% / 7);
+  background: var(--checker-a);
+  pointer-events: none;
+}
+.square__checker-boil-wrap,
+.square__checker-boil-diamond {
+  position: absolute;
+  inset: 0;
+}
+.square__checker-boil-diamond {
+  background: var(--checker-b);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
 
 /* All text inside a square card — label/script/body/role/footnote —
    uses Newsreader at one consistent size (--text-body). Hierarchy within a
@@ -2963,6 +2988,11 @@ main {
   align-self: flex-end;
   font-family: var(--font-body);
   font-size: var(--text-body);
+  /* Trial per explicit doubletake request ("slightly bold, I want to
+     see how it looks"): 500, the site's usual emphasis weight (see the
+     strong rule below), up from the Light body weight. Delete this
+     line to go back. */
+  font-weight: 500;
   opacity: 0.85;
 }
 /* Section 4 square 7 — points toward the carousel directly below this
@@ -3365,16 +3395,19 @@ a.image-mosaic__caption--headline:hover .diamond-cta .arrow-glyph__default {
    --hero-asterisk-size) so it scales with the tile itself. */
 .square__inset-asterisk-wrap {
   position: absolute;
-  width: 15%;
+  /* Was 15%; slightly smaller per explicit doubletake request. The
+     offsets below each moved in by half the difference (1.5%) so every
+     asterisk shrinks around its own center instead of toward its corner. */
+  width: 12%;
   pointer-events: none;
 }
 .square__inset-asterisk-wrap--top-left {
-  top: 23.5%;
-  left: 23.5%;
+  top: 25%;
+  left: 25%;
 }
 .square__inset-asterisk-wrap--bottom-right {
-  bottom: 25%;
-  right: 25%;
+  bottom: 26.5%;
+  right: 26.5%;
 }
 /* Beige (--color-tan), not the literal cream color baked into the PNG
    asset — the asterisk PNG is used purely as a MASK here (its alpha
@@ -5091,12 +5124,20 @@ span.split-cta__text-line {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
   width: 62%;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
   background: var(--color-tan);
   z-index: 0;
+  /* One-shot pop-in: initBeyondPageCircleScroll() in main.js adds
+     .is-grown the first time the photo stack scrolls into view, and never
+     removes it, so the circle grows once and then stays put. */
+  scale: 0;
+  transition: scale 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.beyond-page__circle.is-grown {
+  scale: 1;
 }
 /* Both source PNGs already bake in their own cream border + drop
    shadow (see assets/images/Outreach-img1.png / img2.png) — no
@@ -5283,8 +5324,81 @@ span.split-cta__text-line {
    order, so the re-listed "filter ..., 0s" pair actually applies. */
 .split-cta__illustration-tile.is-visible:hover {
   filter: brightness(1.7);
-  transition: opacity 0.7s ease-out, filter 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+  transition: opacity 0.35s ease-out, filter 0.6s cubic-bezier(0.25, 1, 0.5, 1);
   transition-delay: var(--reveal-delay, 0ms), 0s;
+}
+
+/* Section 3's dark background now grows in as ONE shape instead of the
+   4 tiles fading in row by row, per explicit doubletake request: it
+   appears as a small dot, swells into a circle, then stretches out into
+   the full rounded rectangle on a smooth curve. Done with clip-path on
+   the tiles' shared layer. inset(... round r) is used for every frame
+   (a circle is just an inset box whose corner radius equals half its
+   size), so the browser can blend smoothly from circle to rectangle;
+   circle() -> inset() can't be blended and would just snap.
+   Triggered by :has(): the moment the reveal system marks any tile
+   .is-visible. The tiles themselves stay fully opaque inside it (their
+   own fade is switched off below). The JS timing that brings in the
+   flower + text after them (initSplitCtaReveal()) is untouched. */
+/* Round 3 ("one continuous animation, not two parts"): ONE number,
+   --split-bg-p, runs 0 -> 1 on ONE bezier curve, and the whole shape is
+   worked out from it on every frame, so there are no separate stages
+   to see. The box is always 4:3 (see .split-cta__illustration-wrap),
+   which is what lets the maths below stay in plain percentages:
+   - Height grows on 2p - p^2 (fast early, easing into full height).
+   - Width grows on 1.5p - 0.5p^2: exactly 3/4 of the height's pace at
+     the start, which on a 4:3 box means equal px, i.e. a true circle,
+     then it gradually catches up to the full width.
+   - Corners stay fully round (radius = half the height) until late,
+     then tighten to the site's 15px on p^3, which is what keeps it
+     reading as a circle for most of the move (round 2's request). */
+@property --split-bg-p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+.split-cta__illustration-tiles {
+  --split-bg-h: calc(2 * var(--split-bg-p) - var(--split-bg-p) * var(--split-bg-p));
+  --split-bg-w: calc(1.5 * var(--split-bg-p) - 0.5 * var(--split-bg-p) * var(--split-bg-p));
+  --split-bg-c: calc(var(--split-bg-p) * var(--split-bg-p) * var(--split-bg-p));
+  clip-path: inset(
+    calc(50% * (1 - var(--split-bg-h)))
+    calc(50% * (1 - var(--split-bg-w)))
+    round
+    calc(37.5% * var(--split-bg-h) * (1 - var(--split-bg-c)) + 15px * var(--split-bg-c))
+    /
+    calc(50% * var(--split-bg-h) * (1 - var(--split-bg-c)) + 15px * var(--split-bg-c))
+  );
+}
+.split-cta__illustration-tiles:has(.split-cta__illustration-tile.is-visible) {
+  --split-bg-p: 1;
+  /* Was 1.6s — sped up per explicit request (the background grew in
+     too slowly); initSplitCtaReveal()'s flower/text delay in main.js
+     was shortened to match. */
+  animation: split-cta-bg-expand 1s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+/* Starts partway open (0.35 ≈ a circle about half the box's height)
+   instead of from nothing, per explicit request to begin larger. */
+@keyframes split-cta-bg-expand {
+  from { --split-bg-p: 0.35; }
+  to { --split-bg-p: 1; }
+}
+.split-cta__illustration-tiles .split-cta__illustration-tile,
+.split-cta__illustration-tiles .split-cta__illustration-tile.is-visible {
+  opacity: 1;
+  transition: filter 0.3s ease-out;
+  transition-delay: 0s;
+}
+.split-cta__illustration-tiles .split-cta__illustration-tile.is-visible:hover {
+  transition: filter 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-cta__illustration-tiles,
+  .split-cta__illustration-tiles:has(.split-cta__illustration-tile.is-visible) {
+    clip-path: inset(0 round 15px);
+    animation: none;
+  }
 }
 /* Section 3 Artwork.png is portrait or (2428x3132, roughly 3:4) —
    noticeably taller than this box's own 4:3 ratio, so sizing it to a
@@ -7419,8 +7533,11 @@ body.edition-lightbox-open {
      back instantly instead of easing out.
      Opacity was 0.7s — slightly shortened per explicit request to speed
      up the overall scroll-reveal fade-in across every tile that shares
-     this rule. */
-  transition: opacity 0.55s ease-out, filter 0.3s ease-out;
+     this rule; then 0.55s; now 0.35s per another explicit "speed things
+     up" pass (with CASCADE_SPAN_MS in main.js, and the matching
+     re-listed opacity timings in the :hover / .team-bio /
+     .publication-card rules). */
+  transition: opacity 0.35s ease-out, filter 0.3s ease-out;
   /* Always instant when LEAVING .is-visible (whichever direction that
      represents — see .image-mosaic__mask's inverted case below); the
      staggered --reveal-delay only applies while ENTERING it (see the
@@ -7510,7 +7627,7 @@ body.edition-lightbox-open {
    transition outright. */
 .publication-card:hover {
   filter: brightness(1.07);
-  transition: opacity 0.7s ease-out, transform 0.7s ease-out, filter 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+  transition: opacity 0.35s ease-out, transform 0.45s ease-out, filter 0.6s cubic-bezier(0.25, 1, 0.5, 1);
   transition-delay: var(--reveal-delay, 0ms), var(--reveal-delay, 0ms), 0s;
 }
 /* Same fade + slide-up as .publication-card just above — same reasoning
@@ -7519,7 +7636,7 @@ body.edition-lightbox-open {
    source order wins the whole shorthand). */
 .team-bio {
   transform: translateY(24px);
-  transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+  transition: opacity 0.35s ease-out, transform 0.45s ease-out;
   transition-delay: 0s, 0s;
 }
 .team-bio.is-visible {
@@ -8818,7 +8935,9 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
    layout's "flush against the padding" rested at. */
 .applications-toast__close {
   position: absolute;
-  right: 30px;
+  /* Was 30px (matching __surface's padding) — moved further right per
+     explicit request; the X read as sitting too far inside the toast. */
+  right: 16px;
   top: 50%;
   transform: translateY(-50%);
   appearance: none;
@@ -8894,7 +9013,7 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
     padding: 16px 16px;
   }
   .applications-toast__close {
-    right: 16px;
+    right: 10px;
   }
 }
 
@@ -8969,6 +9088,7 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
   .team-bio,
   .marquee-banner--scrolling { transition: none; opacity: 1; transform: none; }
   .beyond-page__img { transition: none; opacity: 1; translate: -50% -50%; }
+  .beyond-page__circle { scale: 1; }
   .beyond-page__img--1 { rotate: -3.01deg; }
   .beyond-page__img--2 { rotate: 8.96deg; }
   .beyond-page__asterisk-wrap,
@@ -9024,4 +9144,201 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
 }
 .dev-panel__button:hover {
   background: #ddd;
+}
+/* The auto-skip on/off toggle: outlined when off, so its state reads at
+   a glance next to the solid "Play intro" button. */
+.dev-panel__button--toggle[aria-pressed="false"] {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+/* ===================================================================
+   Slogan ring (homepage) — Figma "Slogan" frame (990:700), replacing
+   the plain-text .slogan-preview there. All positions come straight
+   from the 701.258 × 715.049 Figma frame as unitless px numbers in
+   each item's inline --x/--y/--w/--h; the calc()s below turn them into
+   percentages of the stage, so the composition shrinks as one piece
+   on narrow screens instead of reflowing. Text sizes use cqw (1% of
+   the stage's own width) for the same reason.
+   Motion: the ring spins slowly forever (CSS only, paused while
+   off-screen); tiles/asterisks fade in one by one, clockwise from the
+   top, once the section scrolls into view; each text line slides up
+   while its letters fade in one after another. initSloganRing() in
+   main.js adds .is-revealed / .is-onscreen and splits the letters.
+=================================================================== */
+.slogan-ring {
+  --slogan-frame-w: 701.258;
+  --slogan-frame-h: 715.049;
+  min-height: 100vh;
+  padding: 160px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* The spinning ring's corners swing a little past the frame's own
+     box; clip so that never causes sideways page scroll. */
+  overflow: hidden;
+}
+@media (max-width: 720px) {
+  .slogan-ring {
+    min-height: 0;
+    padding: 80px 16px;
+  }
+}
+.slogan-ring__stage {
+  position: relative;
+  width: min(calc(var(--slogan-frame-w) * 1px), 100%);
+  aspect-ratio: 701.258 / 715.049;
+  container-type: inline-size;
+}
+.slogan-ring__ring {
+  position: absolute;
+  inset: 0;
+  animation: slogan-ring-spin 120s linear infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+.slogan-ring.is-onscreen .slogan-ring__ring {
+  animation-play-state: running;
+}
+@keyframes slogan-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.slogan-ring__item {
+  position: absolute;
+  left: calc(var(--x) / var(--slogan-frame-w) * 100%);
+  top: calc(var(--y) / var(--slogan-frame-h) * 100%);
+  width: calc(var(--w) / var(--slogan-frame-w) * 100%);
+  aspect-ratio: 1;
+  display: block;
+  opacity: 0;
+  /* Was 1s / 160ms apart — sped up (both the fade itself and the gap
+     before the next tile starts) per explicit request, then eased back
+     a touch from 0.5s / 70ms ("a tiny bit too fast"). */
+  transition: opacity 0.65s ease;
+  transition-delay: calc(var(--order) * 100ms);
+}
+.slogan-ring.is-revealed .slogan-ring__item {
+  opacity: 1;
+}
+/* Artwork tiles drawn a bit smaller than in Figma ("a little too big"),
+   each shrinking around its own center so its spot on the ring stays
+   put. */
+.slogan-ring__item:not(.slogan-ring__asterisk) {
+  scale: 0.85;
+}
+/* Asterisks shrunk the same way, separately tunable ("a little too
+   big" too). */
+.slogan-ring__asterisk {
+  scale: 0.85;
+}
+/* Asterisks: the box is Figma's rotated bounding box; the SVG sits
+   centered inside it at its own native proportions, rotated by the
+   same angle as in Figma (already negated for CSS). */
+.slogan-ring__asterisk {
+  aspect-ratio: auto;
+  height: calc(var(--h) / var(--slogan-frame-h) * 100%);
+}
+.slogan-ring__asterisk img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--iw) / var(--w) * 100%);
+  height: auto;
+  transform: translate(-50%, -50%) rotate(var(--rot));
+}
+.slogan-ring__copy {
+  position: absolute;
+  left: 50%;
+  /* Dead center of the ring (Figma's 8px downward nudge was dropped
+     per explicit request; the block just needs to sit centered). */
+  top: 50%;
+  width: calc(665 / var(--slogan-frame-w) * 100%);
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--color-dark);
+  /* This box is nearly as wide as the ring and sits on top of it, so
+     without this it silently swallowed hovers on any tile/asterisk
+     spinning through the middle band — no wobble there. */
+  pointer-events: none;
+}
+.slogan-ring__title,
+.slogan-ring__sub {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 300;
+}
+.slogan-ring__title {
+  font-size: calc(45 / 701.258 * 100cqw);
+  line-height: 1.111; /* 50px on 45px */
+  letter-spacing: -0.03em; /* -1.35px on 45px */
+}
+.slogan-ring__sub {
+  margin-top: calc(16 / 701.258 * 100cqw);
+  /* Floor so it stays readable on phones, where the ring (and its
+     cqw-based type) shrinks to roughly half size. */
+  font-size: max(14px, calc(20 / 701.258 * 100cqw));
+  /* Same 60% brown as the slogan's 2nd line ("previously unheard."),
+     per explicit request. Done with color, not opacity, since opacity
+     is what the line-by-line fade-in animates. */
+  color: rgba(96, 54, 42, 0.6);
+  line-height: 1.25; /* 25px on 20px */
+  letter-spacing: -0.03em; /* -0.6px on 20px */
+}
+.slogan-ring__line {
+  display: block;
+  white-space: nowrap;
+  transform: translateY(0.6em);
+  transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--line-delay, 0ms);
+}
+.slogan-ring__line--muted {
+  color: rgba(96, 54, 42, 0.6);
+}
+.slogan-ring.is-revealed .slogan-ring__line {
+  transform: none;
+}
+/* Subtitle lines fade in whole (line by line) instead of letter by
+   letter — the per-letter version lagged, most noticeably here. */
+.slogan-ring__sub .slogan-ring__line {
+  opacity: 0;
+  transition:
+    opacity 0.7s ease var(--line-delay, 0ms),
+    transform 1.1s cubic-bezier(0.22, 1, 0.36, 1) var(--line-delay, 0ms);
+}
+.slogan-ring.is-revealed .slogan-ring__sub .slogan-ring__line {
+  opacity: 1;
+}
+.slogan-ring__char {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  transition-delay: calc(var(--line-delay, 0ms) + var(--i) * 30ms);
+}
+.slogan-ring.is-revealed .slogan-ring__char {
+  opacity: 1;
+}
+/* Full text for screen readers, since the visible copy is split into
+   one span per letter. */
+.slogan-ring__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slogan-ring__ring {
+    animation: none;
+  }
+  .slogan-ring__item,
+  .slogan-ring__line,
+  .slogan-ring__sub .slogan-ring__line,
+  .slogan-ring__char {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }

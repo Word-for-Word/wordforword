@@ -195,9 +195,11 @@ document.addEventListener("DOMContentLoaded", () => {
     initSplitCtaReveal();
     initSplitCtaParallax();
     initSloganScale();
+    initSloganRing();
     initPinGrowDemo();
     initGetInvolvedPinGrow();
     initBeyondPageTextReveal();
+    initBeyondPageCircleScroll();
     // initBeyondPageMagneticImages(); // temporarily disabled per explicit request
     initHeroEyebrowExit();
     initMarqueeAsterisks();
@@ -215,8 +217,10 @@ document.addEventListener("DOMContentLoaded", () => {
     initInstagramHoverCaption();
     initInstagramColumnParallax();
     initPublicationFamilyTransitions();
-    // initDevPanel(); — switched off per request ("not necessary for this
-    // project"). The function below is kept, so re-enable by uncommenting.
+    // Was switched off ("not necessary for this project"); back on, per
+    // a later request, now holding the intro auto-skip toggle + "Play
+    // intro". Homepage + non-public hosts only.
+    initDevPanel();
     // Last on purpose — see this function's own comment on why it needs
     // to run after initHeroEyebrowExit() above has already registered
     // its OWN "introfinished" listener (that's the one that actually
@@ -1006,11 +1010,21 @@ function initEditionLightbox() {
   });
 }
 
-// Bottom-right toast, currently "Applications for the fall semester have
-// closed." — plain text, no link (this used to link to the applications
-// form back when it read "Applications are now open."; update the
-// markup below to re-add an <a> if a future message needs one again,
-// same idiom .applications-toast__link in style.css already supports).
+// Bottom-right announcement toast. Its on/off switch, message and
+// optional link live in content/announcement.json — edited by board
+// members through the CMS at /admin ("Site settings → Announcement
+// toast"), no code needed. Fetched live on every load (cache: no-store)
+// rather than baked into the HTML, so a save in the CMS reaches the live
+// site as soon as GitHub Pages redeploys, with no build step.
+const ANNOUNCEMENT_URL = "/content/announcement.json";
+const TOAST_AUTO_DISMISS_MS = 30000;
+
+function loadAnnouncement() {
+  return fetch(ANNOUNCEMENT_URL, { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+}
+
 // Animates in once the intro sequence has genuinely finished
 // (the homepage's own elaborate hero choreography, or — on every other
 // page — the near-immediate point initIntroReveal() itself treats as
@@ -1020,30 +1034,64 @@ function initEditionLightbox() {
 // TOAST_AUTO_DISMISS_MS, or immediately on the close button — whichever
 // comes first.
 function initApplicationsToast() {
-  const TOAST_AUTO_DISMISS_MS = 30000;
-  // sessionStorage, not localStorage: "once per session" per explicit
-  // request — reappears on a fresh visit (new tab/browser launch) but
-  // not on every click to another page within the same visit, since
-  // this is a plain multi-page site where every navigation re-runs this
-  // function from scratch on load. sessionStorage persists across those
-  // page loads (unlike an in-memory flag, which can't survive one) but
-  // clears once the tab/browser closes, unlike localStorage.
-  const SESSION_KEY = "applicationsToastShown";
-  if (sessionStorage.getItem(SESSION_KEY)) return;
+  loadAnnouncement().then((a) => {
+    if (!a || !a.enabled || !String(a.message || "").trim()) return;
+    // sessionStorage, not localStorage: "once per session" per explicit
+    // request — reappears on a fresh visit (new tab/browser launch) but
+    // not on every click to another page within the same visit, since
+    // this is a plain multi-page site where every navigation re-runs this
+    // function from scratch on load. sessionStorage persists across those
+    // page loads (unlike an in-memory flag, which can't survive one) but
+    // clears once the tab/browser closes, unlike localStorage. The key
+    // includes the message itself, so a NEW announcement still shows to
+    // someone who already dismissed the previous one this session.
+    const sessionKey = `announcementToastShown:${a.message}`;
+    try {
+      if (sessionStorage.getItem(sessionKey)) return;
+    } catch {}
+    const show = () => {
+      try {
+        sessionStorage.setItem(sessionKey, "true");
+      } catch {}
+      showAnnouncementToast(a);
+    };
+    if (document.body.classList.contains("intro-finished")) show();
+    else document.addEventListener("introfinished", show, { once: true });
+  });
+}
 
-  function show() {
-    sessionStorage.setItem(SESSION_KEY, "true");
+// Builds and animates one toast from an announcement object
+// ({ message, link_text, link_url }). Also used by the dev panel's
+// "Preview toast" button. Text is set via textContent, never innerHTML,
+// so whatever gets typed into the CMS can't inject markup.
+function showAnnouncementToast(a) {
+  // Only ever one at a time (the dev preview can be clicked repeatedly).
+  document.querySelectorAll(".applications-toast").forEach((old) => old.remove());
+  {
     const el = document.createElement("div");
     el.className = "applications-toast";
     el.setAttribute("role", "status");
     el.innerHTML = `
       <div class="applications-toast__surface">
-        <p class="applications-toast__text">Applications for the fall semester have closed.</p>
+        <p class="applications-toast__text"></p>
         <button type="button" class="applications-toast__close" aria-label="Dismiss">
           <span class="applications-toast__close-glyph"></span>
         </button>
       </div>
     `;
+    const textEl = el.querySelector(".applications-toast__text");
+    textEl.textContent = String(a.message || "").trim();
+    const linkText = String(a.link_text || "").trim();
+    const linkUrl = String(a.link_url || "").trim();
+    if (linkText && /^https?:\/\//i.test(linkUrl)) {
+      const link = document.createElement("a");
+      link.className = "applications-toast__link";
+      link.href = linkUrl;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = linkText;
+      textEl.append(" ", link);
+    }
     document.body.appendChild(el);
 
     // Real pixel values for the width grow — see .applications-toast's
@@ -1116,9 +1164,6 @@ function initApplicationsToast() {
       });
     });
   }
-
-  if (document.body.classList.contains("intro-finished")) show();
-  else document.addEventListener("introfinished", show, { once: true });
 }
 
 // Only on the real public domain: sends the nav's own "Get Involved" item
@@ -1155,24 +1200,63 @@ function initGetInvolvedLinkSwap() {
 function initDevPanel() {
   const isPublicSite = /(^|\.)pennwordforword\.org$/.test(location.hostname);
   if (isPublicSite) return;
+  // The intro only exists on the homepage, so the controls do too.
+  if (!HAS_ELABORATE_SPLASH) return;
+
+  const readAutoSkip = () => {
+    try {
+      return localStorage.getItem("wfw-dev-auto-skip") !== "0";
+    } catch {
+      return true;
+    }
+  };
 
   const el = document.createElement("div");
   el.className = "dev-panel";
+  // data-dev-ui: doubletake's Shift+H hides it for clean screenshots.
+  el.setAttribute("data-dev-ui", "");
   el.innerHTML = `
     <p class="dev-panel__label">Dev tools</p>
-    <button type="button" class="dev-panel__button">Skip hero intro</button>
+    <button type="button" class="dev-panel__button" data-dev="play">Play intro</button>
+    <button type="button" class="dev-panel__button dev-panel__button--toggle" data-dev="auto"></button>
+    <button type="button" class="dev-panel__button" data-dev="toast">Preview toast</button>
   `;
   document.body.appendChild(el);
 
-  el.querySelector(".dev-panel__button").addEventListener("click", () => {
-    // Read by initForceSkipHeroIntro() below on the next load — see that
-    // function's own comment for why this force-sets the end state
-    // directly rather than trying to make the real intro timers resolve
-    // faster. Set FIRST, synchronously, before the navigation actually
-    // starts, so it's already sitting in sessionStorage by the time that
-    // function runs on the next page load.
-    sessionStorage.setItem("wfw-dev-skip-intro", "1");
-    location.href = "/";
+  // Shows the toast right now with whatever content/announcement.json
+  // currently says — even if it's switched off there, so a message can
+  // be checked before turning it on for real. Doesn't touch the
+  // once-per-visit memory, so the real toast still behaves normally.
+  el.querySelector('[data-dev="toast"]').addEventListener("click", () => {
+    loadAnnouncement().then((a) => {
+      const message = a && String(a.message || "").trim();
+      showAnnouncementToast(message ? a : { message: "(No announcement message set yet.)" });
+    });
+  });
+
+  const autoBtn = el.querySelector('[data-dev="auto"]');
+  const renderAuto = () => {
+    const on = readAutoSkip();
+    autoBtn.textContent = `Auto-skip intro: ${on ? "on" : "off"}`;
+    autoBtn.setAttribute("aria-pressed", String(on));
+  };
+  renderAuto();
+
+  // Remembered across reloads/tabs (localStorage) until flipped again.
+  autoBtn.addEventListener("click", () => {
+    try {
+      localStorage.setItem("wfw-dev-auto-skip", readAutoSkip() ? "0" : "1");
+    } catch {}
+    renderAuto();
+  });
+
+  // One-shot: index.html's inline <head> script reads this on the very
+  // next load, lets the full intro play that once, then clears it, so
+  // the reload after that goes back to auto-skipping.
+  el.querySelector('[data-dev="play"]').addEventListener("click", () => {
+    sessionStorage.setItem("wfw-dev-play-intro", "1");
+    window.scrollTo(0, 0);
+    location.reload();
   });
 }
 
@@ -2504,7 +2588,11 @@ const ASTERISK_BOIL = {
 // page-flash asterisks live on every page. Each caller gets its OWN
 // filter id so stopping one (the splash) never freezes another (the
 // cursor) that's still running.
-function ensureBoilFilter(id) {
+// `margin` = how far past the element's own box (as a fraction of its
+// size) the filter still draws. Anything outside that gets clipped, so
+// the cursor (whose asterisk rotates + grows past its tiny 18px box)
+// passes a much bigger margin than the default.
+function ensureBoilFilter(id, margin = 0.2) {
   const existing = document.getElementById(id);
   if (existing) return existing;
   const NS = "http://www.w3.org/2000/svg";
@@ -2518,10 +2606,10 @@ function ensureBoilFilter(id) {
   const filter = document.createElementNS(NS, "filter");
   filter.id = id;
   // Room past the element's own box for edges pushed outward.
-  filter.setAttribute("x", "-20%");
-  filter.setAttribute("y", "-20%");
-  filter.setAttribute("width", "140%");
-  filter.setAttribute("height", "140%");
+  filter.setAttribute("x", `${-margin * 100}%`);
+  filter.setAttribute("y", `${-margin * 100}%`);
+  filter.setAttribute("width", `${(1 + margin * 2) * 100}%`);
+  filter.setAttribute("height", `${(1 + margin * 2) * 100}%`);
   const noise = document.createElementNS(NS, "feTurbulence");
   noise.setAttribute("type", "fractalNoise");
   const displace = document.createElementNS(NS, "feDisplacementMap");
@@ -2545,21 +2633,74 @@ function startAsteriskBoil(targets, id, overrides = {}) {
   if (!els.length) return () => {};
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   const settings = { ...ASTERISK_BOIL, ...overrides };
-  const filter = ensureBoilFilter(id);
+  const filter = ensureBoilFilter(id, settings.margin);
   const noise = filter.querySelector("feTurbulence");
-  filter.querySelector("feDisplacementMap").setAttribute("scale", settings.strength);
+  const displace = filter.querySelector("feDisplacementMap");
+  displace.setAttribute("scale", settings.strength);
   noise.setAttribute("baseFrequency", settings.frequency);
   noise.setAttribute("numOctaves", settings.detail);
-  els.forEach((el) => (el.style.filter = `url(#${id})`));
+  // hoverOnly: each element wobbles only while the mouse is over it
+  // (the nav links), instead of nonstop.
+  const hovered = new Set();
+  if (settings.hoverOnly) {
+    els.forEach((el) => {
+      // hoverFrom: which element's hover starts it, when that's not the
+      // wobbled element itself (the dropdown's text spans wobble while
+      // their whole row is hovered).
+      const trigger = settings.hoverFrom ? settings.hoverFrom(el) : el;
+      trigger.addEventListener("mouseenter", () => {
+        hovered.add(el);
+        el.style.filter = `url(#${id})`;
+      });
+      trigger.addEventListener("mouseleave", () => {
+        hovered.delete(el);
+        el.style.filter = "";
+      });
+    });
+  } else {
+    els.forEach((el) => (el.style.filter = `url(#${id})`));
+  }
+  // Only redraws while at least one of its elements is actually on
+  // screen and the tab is in front. Each redraw makes the browser
+  // repaint the wobbled element, and Safari does that work on the main
+  // processor (Chrome hands it to the graphics card), so ~11 wobbles
+  // redrawing nonstop, mostly off-screen, were a big part of Safari
+  // feeling laggy. Paused ones just hold their last frame, which nobody
+  // can see anyway.
+  const onScreen = new Set();
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) onScreen.add(entry.target);
+      else onScreen.delete(entry.target);
+    }
+  });
+  els.forEach((el) => observer.observe(el));
   let seed = 1;
   const timer = setInterval(() => {
+    if (document.hidden || onScreen.size === 0) return;
+    if (settings.hoverOnly && hovered.size === 0) return;
     seed += 1;
     noise.setAttribute("seed", seed);
   }, settings.frameMs);
-  return () => {
+  const stop = () => {
     clearInterval(timer);
+    observer.disconnect();
     els.forEach((el) => (el.style.filter = ""));
   };
+  // For a boiled element whose artwork grows/shrinks (the cursor on
+  // hover): keeps the wobble proportional to its size — s× bigger
+  // artwork gets s× bigger edge pushes and s× broader bends — instead
+  // of the same fixed-px wobble on a bigger shape.
+  let lastScale = 1;
+  stop.setScale = (s) => {
+    // Skips tiny changes so a slow ease doesn't rebuild the filter
+    // every single frame.
+    if (Math.abs(s - lastScale) < 0.03) return;
+    lastScale = s;
+    displace.setAttribute("scale", settings.strength * s);
+    noise.setAttribute("baseFrequency", settings.frequency / s);
+  };
+  return stop;
 }
 
 // Drives ALL 5 intro-splash screens (1/2/3/4/final) through ONE unified
@@ -3641,6 +3782,11 @@ function initDropdownIndent() {
   window.addEventListener("resize", measure);
 }
 
+// Real Safari (desktop or iPhone/iPad). Chrome, Edge, Firefox and Android
+// browsers all put "Safari" in their user-agent string too, so they're
+// excluded by name.
+const IS_SAFARI = /^((?!chrome|chromium|crios|fxios|edg|opr|android).)*safari/i.test(navigator.userAgent);
+
 // Replaces native scroll with Lenis smoothing — a light per-frame lerp
 // that takes the edge off native scroll without the floaty, animate-to-
 // target feel that duration/easing-based smoothing gives on continuous
@@ -3654,6 +3800,22 @@ function initDropdownIndent() {
 // "lenisready" once it actually arrives; retry once instead of just
 // giving up on smooth-scroll for the rest of the session.
 function initLuxuryScroll() {
+  // Off in Safari, per explicit request: Safari's own scrolling is
+  // already smooth, and Lenis's per-frame JS scroll there felt laggy
+  // next to Chrome. Everything else already copes with no Lenis (same
+  // path as the CDN failing to load); in-page # links still glide via
+  // the browser's own smooth scroll below.
+  if (IS_SAFARI) {
+    for (const link of document.querySelectorAll('a[href^="#"]')) {
+      link.addEventListener("click", (e) => {
+        const target = document.querySelector(link.getAttribute("href"));
+        if (!target) return;
+        e.preventDefault();
+        target.scrollIntoView({ behavior: "smooth" });
+      });
+    }
+    return;
+  }
   if (typeof Lenis === "undefined") {
     window.addEventListener("lenisready", initLuxuryScroll, { once: true });
     return;
@@ -3835,7 +3997,9 @@ function initRevealOnScroll() {
   // long rectangle" instead of tiles. Normalizing to a fixed total span
   // means every group gets a comparably obvious cascade regardless of
   // how many siblings it has.
-  const CASCADE_SPAN_MS = 600;
+  // Was 600 — shortened per explicit request (tiles across the site
+  // fading in too slowly, both per tile and one-after-another).
+  const CASCADE_SPAN_MS = 350;
   for (const el of staggeredTargets) {
     const siblings = Array.from(el.parentElement.children);
     const index = siblings.indexOf(el);
@@ -3893,8 +4057,16 @@ function initRevealOnScroll() {
   if (splitCtaTiles.length === 4) {
     splitCtaTiles[0].style.setProperty("--reveal-delay", "0ms");
     splitCtaTiles[1].style.setProperty("--reveal-delay", "0ms");
-    splitCtaTiles[2].style.setProperty("--reveal-delay", "300ms");
-    splitCtaTiles[3].style.setProperty("--reveal-delay", "300ms");
+    // The tiles no longer fade themselves (the whole background now grows
+    // from a circle — see .split-cta__illustration-tiles' clip-path in
+    // style.css), so tile 3's delay here now only sets WHEN
+    // initSplitCtaReveal() brings in the flower + text after it: 700ms
+    // (was 1100ms, scaled down with the expand itself going 1.6s -> 1s
+    // per explicit request) lands that as the expand is mostly open
+    // (it only starts turning rectangular ~0.9s in), instead of the
+    // flower fading in over a still-round shape.
+    splitCtaTiles[2].style.setProperty("--reveal-delay", "700ms");
+    splitCtaTiles[3].style.setProperty("--reveal-delay", "700ms");
   }
 
   // About page "Beyond the Page" photo stack — same override pattern as
@@ -3920,8 +4092,8 @@ function initRevealOnScroll() {
   const beyondPageImg1 = document.querySelector(".beyond-page__img--1");
   const beyondPageImg2 = document.querySelector(".beyond-page__img--2");
   if (beyondPageImg1 && beyondPageImg2) {
-    beyondPageImg1.style.setProperty("--reveal-delay", `${BEYOND_PAGE_ENTRANCE_DELAY_MS}ms`);
-    beyondPageImg2.style.setProperty("--reveal-delay", `${BEYOND_PAGE_ENTRANCE_DELAY_MS + 120}ms`);
+    beyondPageImg1.style.setProperty("--reveal-delay", `${BEYOND_PAGE_ENTRANCE_DELAY_MS + BEYOND_PAGE_PHOTO_EXTRA_DELAY_MS}ms`);
+    beyondPageImg2.style.setProperty("--reveal-delay", `${BEYOND_PAGE_ENTRANCE_DELAY_MS + BEYOND_PAGE_PHOTO_EXTRA_DELAY_MS + 120}ms`);
   }
 
   // Per explicit request, row 2 should just naturally follow row 1 once
@@ -4230,37 +4402,19 @@ function initHeroEyebrowExit() {
   document.addEventListener(
     "introfinished",
     (e) => {
-      const visible = e.detail.asteriskVisible;
-      // Seed alwaysEls to the ACTUAL current visibility the instant the
-      // system comes online — same precomputed value (read before any
-      // class changes, back in initIntroReveal()) the asterisk already
-      // relies on, for the same reflow-hazard reason: computing it fresh
-      // here, after intro-finished but before this toggle, would let the
-      // browser commit a real in-between state as a transition's start
-      // point. Unlike the asterisk, alwaysEls needs no respin-style
-      // flourish — a plain toggle is enough, it's a transition, not an
-      // animation that can go stale.
-      for (const el of alwaysEls) el.classList.toggle("is-visible", visible);
+      // Always SHOWN once the intro finishes, wherever the page happens to
+      // be scrolled — per explicit request, the hero animates in exactly
+      // once per page load and never again. This used to toggle to the
+      // hero's current on-screen state instead, so anyone who scrolled
+      // away while the ~7s intro was still finishing got the hero hidden
+      // the moment it ended, then the whole entrance (plus an asterisk
+      // respin) replayed when they scrolled back up. Everything here
+      // already played its page-load entrance by now (CSS timers run
+      // whether or not it's on screen), so there's nothing left unseen.
+      for (const el of alwaysEls) el.classList.add("is-visible");
       scrollLinkedReady = true;
-      if (asterisk) {
-        if (scrolledAwayBeforeReady && visible && !reduceMotion) {
-          // Genuinely a hidden->visible transition (scrolled away and
-          // back before intro finished) — give it the same reveal+respin
-          // treatment as every other re-entry, instead of silently
-          // snapping straight to visible. Same cooldown bookkeeping as
-          // check()'s own trigger (see RESPIN_COOLDOWN_MS's comment) —
-          // this is the other of the two places that can start a respin,
-          // so it needs to update the same clock check() reads.
-          lastRespinTriggerTime = performance.now();
-          asterisk.classList.remove("is-respinning");
-          asterisk.classList.add("is-visible");
-          void asterisk.offsetWidth;
-          asterisk.classList.add("is-respinning");
-        } else {
-          asterisk.classList.toggle("is-visible", visible);
-        }
-      }
-      asteriskWasVisible = visible;
+      if (asterisk) asterisk.classList.add("is-visible");
+      asteriskWasVisible = true;
     },
     { once: true }
   );
@@ -4704,6 +4858,129 @@ function initSloganScale() {
   update();
   window.addEventListener("scroll", scheduleUpdate, { passive: true });
   window.addEventListener("resize", scheduleUpdate);
+}
+
+// Homepage slogan ring (.slogan-ring — see its comment in style.css).
+// 1. Splits each [data-slogan-split] line into one span per letter,
+//    each with its own --i index, so the letters can fade in one after
+//    another (the CSS staggers them by --i). Each line also gets a
+//    --line-delay so the 4 lines start one after another rather than
+//    all at once. The real sentence is kept in a screen-reader-only
+//    span so assistive tech doesn't read it letter by letter.
+// 2. Adds .is-revealed the first time the section is well into view
+//    (tiles fade in, text slides up) — once only, never reversed.
+// 3. Toggles .is-onscreen so the slow CSS spin only runs while the
+//    section is actually visible.
+const SLOGAN_RING_FIRST_LINE_DELAY_MS = 350;
+const SLOGAN_RING_LINE_GAP_MS = 380;
+function initSloganRing() {
+  const section = document.querySelector(".slogan-ring");
+  if (!section) return;
+
+  // Every line gets a start delay; only [data-slogan-split] lines (the
+  // big title) are split into letters — the subtitle fades in line by
+  // line, since the per-letter version lagged there.
+  section.querySelectorAll(".slogan-ring__line").forEach((line, lineIndex) => {
+    line.style.setProperty(
+      "--line-delay",
+      `${SLOGAN_RING_FIRST_LINE_DELAY_MS + lineIndex * SLOGAN_RING_LINE_GAP_MS}ms`
+    );
+  });
+  section.querySelectorAll("[data-slogan-split]").forEach((line) => {
+    const text = line.textContent.trim();
+    line.textContent = "";
+    const sr = document.createElement("span");
+    sr.className = "slogan-ring__sr";
+    sr.textContent = text;
+    const visual = document.createElement("span");
+    visual.setAttribute("aria-hidden", "true");
+    Array.from(text).forEach((ch, i) => {
+      const span = document.createElement("span");
+      span.className = "slogan-ring__char";
+      span.style.setProperty("--i", i);
+      span.textContent = ch;
+      visual.appendChild(span);
+    });
+    line.append(sr, visual);
+  });
+
+  // Hovering an artwork tile makes it wobble — the same hover-only
+  // "boil" the nav links use (startAsteriskBoil), at the default
+  // asterisk strength since these are much bigger than nav text.
+  startAsteriskBoil(
+    [...section.querySelectorAll("img.slogan-ring__item")],
+    "asterisk-boil-slogan-tile",
+    { hoverOnly: true }
+  );
+  // The asterisks are the reverse, per explicit request: they wobble
+  // constantly (like the boiling asterisks elsewhere on the site) and
+  // hold still only while hovered.
+  const asteriskBoilId = "asterisk-boil-slogan-asterisk";
+  const asteriskImgs = [...section.querySelectorAll(".slogan-ring__asterisk img")];
+  startAsteriskBoil(asteriskImgs, asteriskBoilId);
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    asteriskImgs.forEach((img) => {
+      img.addEventListener("mouseenter", () => (img.style.filter = ""));
+      img.addEventListener("mouseleave", () => (img.style.filter = `url(#${asteriskBoilId})`));
+    });
+  }
+  watchSloganRingHover(section);
+
+  if (!("IntersectionObserver" in window)) {
+    section.classList.add("is-revealed", "is-onscreen");
+    return;
+  }
+
+  const stage = section.querySelector(".slogan-ring__stage") || section;
+  new IntersectionObserver(
+    (entries, observer) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        section.classList.add("is-revealed");
+        observer.disconnect();
+      }
+    },
+    { threshold: 0.35 }
+  ).observe(stage);
+
+  new IntersectionObserver((entries) => {
+    section.classList.toggle("is-onscreen", entries[entries.length - 1].isIntersecting);
+  }).observe(section);
+}
+
+// Browsers only fire mouseenter/mouseleave when the MOUSE moves — not
+// when the element moves under a still cursor. The ring is always
+// spinning, so a tile could slide under a resting pointer and never
+// "notice" (no wobble), or slide away and keep wobbling. This re-checks
+// what's actually under the last known pointer position every 100ms
+// (only while the pointer is inside the section) and sends the matching
+// mouseenter/mouseleave itself, which startAsteriskBoil() listens for.
+function watchSloganRingHover(section) {
+  const ring = section.querySelector(".slogan-ring__ring");
+  if (!ring || !window.matchMedia("(hover: hover)").matches) return;
+  let x = 0;
+  let y = 0;
+  let inside = false;
+  let current = null;
+  const setCurrent = (next) => {
+    if (next === current) return;
+    if (current) current.dispatchEvent(new MouseEvent("mouseleave"));
+    current = next;
+    if (current) current.dispatchEvent(new MouseEvent("mouseenter"));
+  };
+  section.addEventListener("pointermove", (e) => {
+    x = e.clientX;
+    y = e.clientY;
+    inside = true;
+  });
+  section.addEventListener("pointerleave", () => {
+    inside = false;
+    setCurrent(null);
+  });
+  setInterval(() => {
+    if (!inside || document.hidden) return;
+    const hit = document.elementFromPoint(x, y);
+    setCurrent(hit && hit.tagName === "IMG" && ring.contains(hit) ? hit : null);
+  }, 100);
 }
 
 // EXPERIMENTAL scroll-pin-and-grow prototype — see the HTML comment
@@ -5227,7 +5504,30 @@ function initGetInvolvedPinGrow() {
 // DELAY_MS below is kept in step with this by hand (= this + 600) — see
 // its own comment.
 const BEYOND_PAGE_ENTRANCE_DELAY_MS = 400;
+// Extra wait for the photos (and the asterisk that rides with them) only,
+// so the tan circle gets a head start; the text timing is unchanged.
+const BEYOND_PAGE_PHOTO_EXTRA_DELAY_MS = 500;
 const BEYOND_PAGE_TEXT_DELAY_MS = BEYOND_PAGE_ENTRANCE_DELAY_MS + 600; // matches .beyond-page__img's own opacity transition duration, shifted by the same entrance delay
+// About page "Beyond the Page": the tan circle behind the photos pops in
+// ONCE, the first time the photo stack scrolls into view (adds .is-grown,
+// never removes it, so scrolling away and back doesn't replay it).
+function initBeyondPageCircleScroll() {
+  const circle = document.querySelector(".beyond-page__circle");
+  const box = circle && circle.closest(".beyond-page__images");
+  if (!box) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+    circle.classList.add("is-grown");
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) {
+      circle.classList.add("is-grown");
+      io.disconnect();
+    }
+  }, { threshold: 0.35 });
+  io.observe(box);
+}
+
 function initBeyondPageTextReveal() {
   const textLines = document.querySelectorAll(".split-cta--beyond-page .split-cta__text-line");
   const asteriskWrap = document.querySelector(".beyond-page__asterisk-wrap");
@@ -5262,7 +5562,7 @@ function initBeyondPageTextReveal() {
     clearTimeout(showTimer);
     clearTimeout(asteriskTimer);
     if (nowVisible) {
-      asteriskTimer = setTimeout(revealAsterisk, BEYOND_PAGE_ENTRANCE_DELAY_MS);
+      asteriskTimer = setTimeout(revealAsterisk, BEYOND_PAGE_ENTRANCE_DELAY_MS + BEYOND_PAGE_PHOTO_EXTRA_DELAY_MS);
       showTimer = setTimeout(revealTextLines, BEYOND_PAGE_TEXT_DELAY_MS);
     } else {
       hideTextLines();
@@ -5379,6 +5679,72 @@ function initDecorativeBoil() {
   // the asterisks' full 3.5 read as too wobbly across the lettering, per
   // explicit follow-up.
   startAsteriskBoil(document.querySelector(".site-footer__title"), "asterisk-boil-wordmark", { strength: 1.75 });
+  // Homepage section 1 tile 7's "—word for word." line — same boil as
+  // the cursor companion, per explicit request. Its own filter id so it
+  // can be dialed down separately if the lettering reads too wobbly.
+  startAsteriskBoil(document.querySelector(".square__footnote"), "asterisk-boil-footnote");
+  // One diamond per checker tile wobbles, picked at random on each page
+  // load, per explicit doubletake request ("randomly and sparsely").
+  // The checker's diamonds are one repeating mask (see .square--checker
+  // in style.css), so no single one can be wobbled. Instead this lays a
+  // copy over one random cell: the cell's background color covers the
+  // real diamond underneath, and a wobbling diamond sits on top. 7 =
+  // the mask's 7x7 grid (mask-size: calc(100% / 7) in style.css).
+  const CHECKER_GRID = 7;
+  // Round 2 ("not noticeable enough; wobblier, and a little less
+  // sparse"): 3 diamonds per tile instead of 1, always 3 different cells.
+  const CHECKER_BOILS_PER_TILE = 3;
+  const checkerDiamonds = [...document.querySelectorAll(".square--checker")].flatMap((tile) => {
+    const cells = new Set();
+    while (cells.size < CHECKER_BOILS_PER_TILE) cells.add(Math.floor(Math.random() * CHECKER_GRID * CHECKER_GRID));
+    return [...cells].map((cellIndex) => {
+      const cell = document.createElement("span");
+      cell.className = "square__checker-boil";
+      cell.style.left = `calc(100% / ${CHECKER_GRID} * ${cellIndex % CHECKER_GRID})`;
+      cell.style.top = `calc(100% / ${CHECKER_GRID} * ${Math.floor(cellIndex / CHECKER_GRID)})`;
+      // The wobble goes on this wrap, not on the diamond itself: the
+      // diamond's clip-path cuts AFTER a filter, which would trim off
+      // every edge pushed outward.
+      const wrap = document.createElement("span");
+      wrap.className = "square__checker-boil-wrap";
+      const diamond = document.createElement("span");
+      diamond.className = "square__checker-boil-diamond";
+      wrap.appendChild(diamond);
+      cell.appendChild(wrap);
+      tile.appendChild(cell);
+      return wrap;
+    });
+  });
+  // Wobblier than the asterisks (round 2): edges pushed nearly twice as
+  // far (6 vs 3.5), in broader bends (0.07 vs 0.12) so each ~50px diamond
+  // visibly warps as a whole shape instead of just fuzzing at its edges.
+  // margin 0.4 leaves room past the diamond's box for the bigger pushes.
+  startAsteriskBoil(checkerDiamonds, "asterisk-boil-checker", { strength: 6, frequency: 0.07, margin: 0.4 });
+  // Nav links (top bar + Publications dropdown) wobble while hovered,
+  // per explicit doubletake request. Half strength like the footer
+  // wordmark: the full 3.5 is a lot for 20px lettering.
+  startAsteriskBoil(
+    [...document.querySelectorAll(".nav__links > li > a")],
+    "asterisk-boil-nav",
+    { strength: 1.75, hoverOnly: true }
+  );
+  // Every button's arrow wobbles while that button is hovered, per
+  // explicit doubletake request. On the whole .arrow-glyph (both arrow
+  // images), so it's the arrow that crossfades in on hover that's
+  // seen wobbling. Same strength as the cursor/asterisks.
+  startAsteriskBoil(
+    [...document.querySelectorAll(".arrow-glyph")],
+    "asterisk-boil-arrow",
+    { hoverOnly: true, hoverFrom: (el) => el.closest("a, button") || el }
+  );
+  // Dropdown rows: only the text pieces wobble, not the whole <a>. Each
+  // row's divider line is the <a>'s own ::after, which a filter on the
+  // <a> would wobble too, per explicit follow-up.
+  startAsteriskBoil(
+    [...document.querySelectorAll(".nav__dropdown > a > span")],
+    "asterisk-boil-nav-dropdown",
+    { strength: 1.75, hoverOnly: true, hoverFrom: (el) => el.closest("a") }
+  );
 }
 
 function initCustomCursor() {
@@ -5405,7 +5771,11 @@ function initCustomCursor() {
   // Boils for as long as the page is open. On the wrap, not the glyph,
   // so the wobble stays put on screen while the asterisk spins under it
   // (on the glyph, the noise would just rotate along with it).
-  startAsteriskBoil(wrap, "asterisk-boil-cursor");
+  // margin 1 = the filter draws a full asterisk-width past every side
+  // of the 18px box. At the old 20% the asterisk's tips got clipped
+  // whenever it was mid-rotation (corners stick out ~1.4x) and grown
+  // by the spin/hover scale (up to ~1.7x), per explicit report.
+  const cursorBoil = startAsteriskBoil(wrap, "asterisk-boil-cursor", { margin: 1 });
 
   // Fades out while the pointer is genuinely away from the browser
   // viewport (moved off-screen, or the user switched to another
@@ -5600,12 +5970,19 @@ function initCustomCursor() {
     // angularSpeed below BASE_DEG_PER_SEC at all, so the original
     // formula never needed the clamp.
     const speedScale = 1 + (Math.max(0, angularSpeed - BASE_DEG_PER_SEC) / MAX_BOOST_DEG_PER_SEC) * SPEED_SCALE_BOOST;
-    glyph.style.transform = `rotate(${rotationDeg}deg) scale(${speedScale})`;
-
     curX += (mouseX - curX) * LERP;
     curY += (mouseY - curY) * LERP;
     curScale += (targetScale - curScale) * SCALE_LERP;
-    wrap.style.transform = `translate(${curX + OFFSET_X}px, ${curY + OFFSET_Y}px) translate(-50%, -50%) scale(${curScale})`;
+    // Hover scale lives on the GLYPH (inside the boil filter), not on the
+    // wrap (which carries the filter). Scaling the wrap stretched the
+    // already-drawn 18px wobble up like a zoomed-in small image, which
+    // read as blurry on hover, per explicit report. Here the asterisk is
+    // drawn at its real enlarged size first, then wobbled, and
+    // setScale() grows the wobble to match so it stays proportional.
+    const totalScale = speedScale * curScale;
+    glyph.style.transform = `rotate(${rotationDeg}deg) scale(${totalScale})`;
+    cursorBoil.setScale?.(totalScale);
+    wrap.style.transform = `translate(${curX + OFFSET_X}px, ${curY + OFFSET_Y}px) translate(-50%, -50%)`;
     requestAnimationFrame(raf);
   }
   requestAnimationFrame(raf);

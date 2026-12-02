@@ -592,7 +592,7 @@ def build_carousel_slide_html(article, index, is_first):
     return (
         f'          <div class="{slide_class}"{intro_attr} data-title="{title_attr}" data-edition="{volume_attr}" '
         f'data-number="{number}" data-article-url="{article_url}"{tone_attr}>\n'
-        f'            <img class="featured-carousel__photo" src="{image_src}" alt="{alt_attr}" />\n'
+        f'            <img class="featured-carousel__photo" decoding="async" src="{image_src}" alt="{alt_attr}" />\n'
         f"{extra}"
         '            <div class="featured-carousel__hover-tiles">\n'
         f"{hover_tiles}\n"

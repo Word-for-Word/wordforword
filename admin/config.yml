@@ -8,6 +8,14 @@ backend:
   base_url: https://word-for-word-cms-auth.word-for-word.workers.dev
   auth_endpoint: auth
 
+# Only kicks in when the admin page is opened on localhost: edits the
+# files on this computer (via `PORT=8082 npx decap-server` run in the repo
+# folder) instead of GitHub, so CMS changes can be tried before pushing.
+# Ignored entirely on the live site. Port 8082 because 8081 (the default)
+# is often taken by another project's dev server.
+local_backend:
+  url: http://localhost:8082/api/v1
+
 # No leading slash — these are plain repo-root-relative paths, matching
 # what scripts/build_articles.py expects in each article's `illustration`
 # field (see that script's build_article()). A leading slash would
@@ -117,3 +125,34 @@ collections:
         widget: "list"
         required: false
         hint: "Optional — one citation per entry, plain text (no markdown). Renders in smaller type below the article body, separate from it."
+
+  # The bottom-right announcement toast (initApplicationsToast() in
+  # js/main.js reads content/announcement.json live on every page load,
+  # so saving here updates the real site with no build step — just the
+  # usual ~1 minute for GitHub Pages to redeploy).
+  - name: "settings"
+    label: "Site settings"
+    files:
+      - label: "Announcement toast"
+        name: "announcement"
+        file: "content/announcement.json"
+        fields:
+          - label: "Show the announcement?"
+            name: "enabled"
+            widget: "boolean"
+            default: false
+            hint: "Turn on to show the little pop-up in the bottom-right corner of every page. Turn off to hide it. Changes appear on the live site about a minute after you hit Publish."
+          - label: "Message"
+            name: "message"
+            widget: "string"
+            hint: "Keep it to one short sentence, e.g. 'Applications for the spring semester are now open.' Each visitor sees it once per visit; a new message shows again even to people who saw the old one."
+          - label: "Link text (optional)"
+            name: "link_text"
+            widget: "string"
+            required: false
+            hint: "Words added after the message that people can click, e.g. 'Apply here'. Leave blank for no link."
+          - label: "Link address (optional)"
+            name: "link_url"
+            widget: "string"
+            required: false
+            hint: "Full web address the link goes to, starting with https:// (e.g. a Google Form). Only used if Link text is filled in."
