@@ -9229,6 +9229,71 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
 .slogan-ring__item:not(.slogan-ring__asterisk) {
   scale: 0.85;
 }
+/* Artwork tiles, built to match the reference video: the SHAPE (rounded
+   square or circle) turns with the ring, but the artwork inside turns
+   the opposite way at the same speed, so it always stays upright.
+   --s is the shape's side in Figma px, --rot its Figma tilt (CSS sign).
+   The outer box ignores the mouse so only the visible shape counts as
+   "hovered", not its empty bounding-box corners. */
+.slogan-ring__tile {
+  pointer-events: none;
+}
+.slogan-ring__tile-shape {
+  position: absolute;
+  width: calc(var(--s) / var(--w) * 100%);
+  left: calc((100% - var(--s) / var(--w) * 100%) / 2);
+  top: calc((100% - var(--s) / var(--w) * 100%) / 2);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: calc(11.138 / 111.6 * 100%);
+  transform: rotate(var(--rot));
+  pointer-events: auto;
+}
+.slogan-ring__tile--circle .slogan-ring__tile-shape {
+  border-radius: 50%;
+}
+/* The artwork covers the full circle the square's corners sweep through
+   (side × √2), so no empty corner ever shows as the shape turns. Its
+   box is centered on the shape, so both rotations pivot on the middle. */
+.slogan-ring__tile-shape img {
+  position: absolute;
+  width: 141.4214%;
+  height: 141.4214%;
+  /* The site-wide img { max-width: 100% } would squash this back down
+     to the shape's own size, leaving corners uncovered. */
+  max-width: none;
+  max-height: none;
+  left: -20.7107%;
+  top: -20.7107%;
+  display: block;
+  transform: rotate(calc(-1 * var(--rot)));
+  animation: slogan-ring-counter-spin 120s linear infinite;
+  animation-play-state: paused;
+}
+.slogan-ring__tile--circle .slogan-ring__tile-shape img {
+  width: 100%;
+  height: 100%;
+  left: 0;
+  top: 0;
+}
+/* Asterisks follow the same "always upright" rule: each one's box
+   turns back against the ring, so it keeps its Figma tilt on screen
+   while travelling around the circle. */
+.slogan-ring__asterisk {
+  animation: slogan-ring-counter-spin 120s linear infinite;
+  animation-play-state: paused;
+}
+.slogan-ring.is-onscreen .slogan-ring__tile-shape img,
+.slogan-ring.is-onscreen .slogan-ring__asterisk {
+  animation-play-state: running;
+}
+/* Same speed as slogan-ring-spin, opposite direction. Uses the separate
+   `rotate` property so it stacks with the static un-tilt above. */
+@keyframes slogan-ring-counter-spin {
+  to {
+    rotate: -360deg;
+  }
+}
 /* Asterisks shrunk the same way, separately tunable ("a little too
    big" too). */
 .slogan-ring__asterisk {
@@ -9330,7 +9395,9 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
-  .slogan-ring__ring {
+  .slogan-ring__ring,
+  .slogan-ring__tile-shape img,
+  .slogan-ring__asterisk {
     animation: none;
   }
   .slogan-ring__item,

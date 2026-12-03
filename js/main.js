@@ -4913,7 +4913,7 @@ function initSloganRing() {
   // "boil" the nav links use (startAsteriskBoil), at the default
   // asterisk strength since these are much bigger than nav text.
   startAsteriskBoil(
-    [...section.querySelectorAll("img.slogan-ring__item")],
+    [...section.querySelectorAll(".slogan-ring__tile")],
     "asterisk-boil-slogan-tile",
     { hoverOnly: true }
   );
@@ -4984,7 +4984,13 @@ function watchSloganRingHover(section) {
   setInterval(() => {
     if (!inside || document.hidden) return;
     const hit = document.elementFromPoint(x, y);
-    setCurrent(hit && hit.tagName === "IMG" && ring.contains(hit) ? hit : null);
+    // An artwork tile counts as one unit (its outer box is what wobbles);
+    // an asterisk is its own <img>.
+    const target =
+      hit && ring.contains(hit)
+        ? hit.closest(".slogan-ring__tile") || (hit.tagName === "IMG" ? hit : null)
+        : null;
+    setCurrent(target);
   }, 100);
 }
 
