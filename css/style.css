@@ -1268,15 +1268,31 @@ body.header-ready .site-header:not(.nav__dropdown-is-open) {
      actually collapse it, min-height:auto (the grid default) would
      otherwise still show its own intrinsic content height. */
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.4s cubic-bezier(0.33, 1, 0.68, 1);
+  /* Hidden outright once fully closed (visibility flips only after the
+     0.4s collapse finishes), so nothing can peek out below the header. */
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.4s cubic-bezier(0.33, 1, 0.68, 1),
+    visibility 0s linear 0.4s;
 }
 .nav__mobile-dropdown.is-open {
   grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.4s cubic-bezier(0.33, 1, 0.68, 1),
+    visibility 0s linear 0s;
 }
+/* Vertical padding only while open: a 0fr row collapses the content but
+   NOT the item's own padding, so 12px + 24px of padding used to leave a
+   ~36px strip of the first row showing under the header when closed. */
 .nav__mobile-dropdown-inner {
   overflow: hidden;
   min-height: 0;
   position: relative;
+  padding: 0 24px;
+  transition: padding 0.4s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.nav__mobile-dropdown.is-open .nav__mobile-dropdown-inner {
   padding: 12px 24px 24px;
 }
 .nav__mobile-dropdown a {
@@ -7512,10 +7528,17 @@ body.edition-lightbox-open {
      #overview and #about-intro's own mobile remaps elsewhere in this
      file). Resetting to auto lets the grid's own normal auto-placement
      lay the 4 remaining tiles out 2-per-row in DOM order instead. */
-  .site-footer .square--dark {
-    grid-column: auto !important;
-    grid-row: auto !important;
-  }
+  /* Placed explicitly, not auto-placed: .site-footer__center already
+     claims every cell of the 2x2 block (1/-1 on both axes, and the base
+     rule's grid-template-rows: repeat(2, 1fr) makes those 2 rows
+     explicit), and auto-placement never puts an item in an occupied
+     cell, so the 4 tiles used to drop into 2 NEW rows below the text,
+     leaving the text on cream and an empty brown block underneath.
+     Dark tiles are the footer's 2nd, 3rd, 6th and 7th children. */
+  .site-footer .square--dark:nth-child(2) { grid-column: 1 !important; grid-row: 1 !important; }
+  .site-footer .square--dark:nth-child(3) { grid-column: 2 !important; grid-row: 1 !important; }
+  .site-footer .square--dark:nth-child(6) { grid-column: 1 !important; grid-row: 2 !important; }
+  .site-footer .square--dark:nth-child(7) { grid-column: 2 !important; grid-row: 2 !important; }
 }
 
 /* ===================================================================
