@@ -1186,6 +1186,17 @@ function initGetInvolvedLinkSwap() {
     a.href = APPLICATIONS_FORM_URL;
     a.target = "_blank";
     a.rel = "noopener";
+    // The nav item itself also gets a small arrow that slides in on hover
+    // (.nav__link-arrow in style.css), so visitors can tell it leaves the
+    // site for the form instead of going to another page here.
+    if (a.closest(".nav__links") && !a.querySelector(".nav__link-arrow")) {
+      a.classList.add("nav__link--external");
+      a.setAttribute("aria-label", "Get Involved (opens the application form in a new tab)");
+      const arrow = document.createElement("span");
+      arrow.className = "nav__link-arrow";
+      arrow.setAttribute("aria-hidden", "true");
+      a.appendChild(arrow);
+    }
   });
 }
 

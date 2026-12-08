@@ -1334,6 +1334,43 @@ body.header-ready .site-header:not(.nav__dropdown-is-open) {
   transition: color 0.15s ease;
 }
 .nav__links a:hover { color: var(--color-red); }
+/* Live-site "Get Involved" (see initGetInvolvedLinkSwap() in main.js):
+   a small brand arrow, tilted up-right, fades and slides in to the right
+   of the label on hover to signal that the link leaves the site for the
+   applications form. Positioned outside the label so nothing shifts. */
+.nav__links a.nav__link--external {
+  position: relative;
+}
+.nav__link-arrow {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: 11px;
+  height: 7px;
+  margin-left: 5px;
+  -webkit-mask-image: url("../assets/images/Arrow, red.png");
+  mask-image: url("../assets/images/Arrow, red.png");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  background-color: var(--color-red);
+  opacity: 0;
+  translate: -4px -50%;
+  rotate: -45deg;
+  pointer-events: none;
+  transition: opacity 0.15s ease, translate 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nav__links a.nav__link--external:hover .nav__link-arrow,
+.nav__links a.nav__link--external:focus-visible .nav__link-arrow {
+  opacity: 1;
+  translate: 0 -50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav__link-arrow { transition: opacity 0.15s ease; translate: 0 -50%; }
+}
 /* Instrument Serif per explicit request, matching the dropdown's own
    asterisks (.nav__dropdown-asterisk) — was inheriting "Publications"'s
    own Newsreader by default. */
