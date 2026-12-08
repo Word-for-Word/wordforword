@@ -1392,6 +1392,10 @@ body.header-ready .site-header:not(.nav__dropdown-is-open) {
    own Newsreader by default. */
 .nav__link-asterisk {
   font-family: var(--font-display);
+  /* Instrument Serif's taller line metrics were enlarging this line's
+     box and pushing "Publications" ~1px below the other nav items;
+     line-height 0 stops the asterisk from affecting line height. */
+  line-height: 0;
 }
 
 /* Underline for whichever nav link is the current page — positioned via
