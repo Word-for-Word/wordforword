@@ -188,6 +188,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // permanently invisible, never having been in that query's own
     // one-time snapshot).
     initAboutIntroOverflowRows();
+    // After the overflow rows, so it measures the text tile's final size.
+    initAboutIntroCovers();
     initRevealOnScroll();
     initSection4CarouselGate();
     initMosaicReveal();
@@ -199,7 +201,6 @@ document.addEventListener("DOMContentLoaded", () => {
     initPinGrowDemo();
     initGetInvolvedPinGrow();
     initBeyondPageTextReveal();
-    initBeyondPageCircleScroll();
     // initBeyondPageMagneticImages(); // temporarily disabled per explicit request
     initHeroEyebrowExit();
     initMarqueeAsterisks();
@@ -2400,8 +2401,12 @@ function initIntroReveal() {
   // pops in just after word 2 finishes settling rather than the instant
   // it does. 800 matches .intro-reveal--slide-slow's own transition
   // duration — update both together if that duration ever changes.
+  // Tightened 2026-12-11 (hero stagger compressed to ~55%): the asterisk
+  // now pops in 510ms after word 2 STARTS (was 800 + 130 = 930ms), i.e.
+  // while word 2 is still finishing its settle, keeping it in the same
+  // place in the cascade (between eyebrow line 2 and line 3).
   const HERO_TITLE_TRANSITION_MS = 800;
-  const HERO_ASTERISK_SETTLE_BUFFER_MS = 130;
+  const HERO_ASTERISK_SETTLE_BUFFER_MS = -290;
   const asteriskWrap = document.querySelector(".hero__wordmark-asterisk-wrap");
   const word2Wrap = document.querySelector(".hero__wordmark-word--2");
   if (asteriskWrap && word2Wrap) {
@@ -2644,12 +2649,22 @@ function startAsteriskBoil(targets, id, overrides = {}) {
   if (!els.length) return () => {};
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   const settings = { ...ASTERISK_BOIL, ...overrides };
-  const filter = ensureBoilFilter(id, settings.margin);
-  const noise = filter.querySelector("feTurbulence");
-  const displace = filter.querySelector("feDisplacementMap");
-  displace.setAttribute("scale", settings.strength);
-  noise.setAttribute("baseFrequency", settings.frequency);
-  noise.setAttribute("numOctaves", settings.detail);
+  // Safari doesn't repaint an element when only the <filter> it points
+  // at changes (the new seed), so anything whose own pixels don't
+  // otherwise change (the hero asterisk's wrap) froze on frame 1 there
+  // (2026-12-11). In Safari each boil gets TWO identical filters and
+  // every tick re-points the elements at the other one: changing the
+  // CSS filter value itself is something Safari does repaint for.
+  const isSafari = /^((?!chrome|chromium|crios|fxios|edg|opr|android).)*safari/i.test(navigator.userAgent);
+  const filters = [ensureBoilFilter(id, settings.margin)];
+  if (isSafari) filters.push(ensureBoilFilter(`${id}-alt`, settings.margin));
+  for (const f of filters) {
+    f.querySelector("feDisplacementMap").setAttribute("scale", settings.strength);
+    const n = f.querySelector("feTurbulence");
+    n.setAttribute("baseFrequency", settings.frequency);
+    n.setAttribute("numOctaves", settings.detail);
+  }
+  let activeId = id;
   // hoverOnly: each element wobbles only while the mouse is over it
   // (the nav links), instead of nonstop.
   const hovered = new Set();
@@ -2661,7 +2676,7 @@ function startAsteriskBoil(targets, id, overrides = {}) {
       const trigger = settings.hoverFrom ? settings.hoverFrom(el) : el;
       trigger.addEventListener("mouseenter", () => {
         hovered.add(el);
-        el.style.filter = `url(#${id})`;
+        el.style.filter = `url(#${activeId})`;
       });
       trigger.addEventListener("mouseleave", () => {
         hovered.delete(el);
@@ -2669,7 +2684,7 @@ function startAsteriskBoil(targets, id, overrides = {}) {
       });
     });
   } else {
-    els.forEach((el) => (el.style.filter = `url(#${id})`));
+    els.forEach((el) => (el.style.filter = `url(#${activeId})`));
   }
   // Only redraws while at least one of its elements is actually on
   // screen and the tab is in front. Each redraw makes the browser
@@ -2691,7 +2706,13 @@ function startAsteriskBoil(targets, id, overrides = {}) {
     if (document.hidden || onScreen.size === 0) return;
     if (settings.hoverOnly && hovered.size === 0) return;
     seed += 1;
-    noise.setAttribute("seed", seed);
+    const next = filters[seed % filters.length];
+    next.querySelector("feTurbulence").setAttribute("seed", seed);
+    if (filters.length > 1) {
+      activeId = next.id;
+      const live = settings.hoverOnly ? hovered : els;
+      live.forEach((el) => (el.style.filter = `url(#${activeId})`));
+    }
   }, settings.frameMs);
   const stop = () => {
     clearInterval(timer);
@@ -2708,8 +2729,10 @@ function startAsteriskBoil(targets, id, overrides = {}) {
     // every single frame.
     if (Math.abs(s - lastScale) < 0.03) return;
     lastScale = s;
-    displace.setAttribute("scale", settings.strength * s);
-    noise.setAttribute("baseFrequency", settings.frequency / s);
+    for (const f of filters) {
+      f.querySelector("feDisplacementMap").setAttribute("scale", settings.strength * s);
+      f.querySelector("feTurbulence").setAttribute("baseFrequency", settings.frequency / s);
+    }
   };
   return stop;
 }
@@ -3442,6 +3465,100 @@ function initAboutHeroTitlePosition() {
 // entirely alone, sized to content with no sibling to gap against — so
 // this deliberately does nothing there, beyond cleaning up any filler
 // rows a wider layout had added.
+// About page section 1 (doubletake 2026-12-12): the text tile starts out
+// hidden under ordinary-looking tiles, so the grid arrives looking fully
+// tiled while it's still at the bottom of the screen; once the text area
+// has scrolled up past the middle of the viewport, those tiles fade away
+// one by one, in reading order, revealing the copy behind them. Once per
+// visit, never re-covered. Built here (not in the HTML) because the text
+// tile's height depends on its content: it can span more than 2 rows
+// (see initAboutIntroOverflowRows), so this measures it and fills it
+// with true squares, 2 across. Off on phones (the text tile is a single
+// full-width block there) and under reduced motion.
+const ABOUT_INTRO_COVER_COLORS = ["dark", "tan", "grey", "red"];
+const ABOUT_INTRO_COVER_IN_STEP_MS = 45; // same spacing as the grid's own tiles
+const ABOUT_INTRO_COVER_OUT_STEP_MS = 150;
+const ABOUT_INTRO_COVER_IN_MS = 350; // matches .about-intro__cover's fade-in
+const ABOUT_INTRO_UNCOVER_AT = 0.5; // text tile's top this far up the viewport
+function initAboutIntroCovers() {
+  const tile = document.querySelector("#about-intro > .square--cream");
+  if (!tile) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const isPhone = window.matchMedia("(max-width: 720px)");
+
+  const layer = document.createElement("div");
+  layer.className = "about-intro__covers";
+  layer.setAttribute("aria-hidden", "true");
+  tile.appendChild(layer);
+
+  let state = "hidden"; // hidden -> in -> out
+  let inStartedAt = 0;
+  const build = () => {
+    if (state === "out") return;
+    const r = tile.getBoundingClientRect();
+    if (!r.width) return;
+    const rows = Math.max(1, Math.round(r.height / (r.width / 2)));
+    if (layer.children.length === rows * 2) return;
+    layer.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+    layer.replaceChildren();
+    for (let i = 0; i < rows * 2; i++) {
+      const cover = document.createElement("div");
+      cover.className = `about-intro__cover about-intro__cover--${ABOUT_INTRO_COVER_COLORS[i % ABOUT_INTRO_COVER_COLORS.length]}`;
+      if (state === "in") cover.classList.add("is-in");
+      layer.appendChild(cover);
+    }
+  };
+  build();
+
+  // Covers appear WITH the text tile's own scroll-reveal, starting at
+  // its --reveal-delay so they land in step with the rest of the grid.
+  const showCovers = () => {
+    if (state !== "hidden") return;
+    state = "in";
+    inStartedAt = performance.now();
+    const base = parseFloat(tile.style.getPropertyValue("--reveal-delay")) || 0;
+    [...layer.children].forEach((cover, i) => {
+      cover.style.setProperty("--cover-delay", `${base + i * ABOUT_INTRO_COVER_IN_STEP_MS}ms`);
+      cover.classList.add("is-in");
+    });
+    check();
+  };
+  const uncover = () => {
+    state = "out";
+    // If the user scrolled down fast, let the covers finish arriving first.
+    const covers = [...layer.children];
+    const base = parseFloat(tile.style.getPropertyValue("--reveal-delay")) || 0;
+    const fullyInAt = inStartedAt + base + (covers.length - 1) * ABOUT_INTRO_COVER_IN_STEP_MS + ABOUT_INTRO_COVER_IN_MS;
+    const wait = Math.max(0, fullyInAt - performance.now());
+    covers.forEach((cover, i) => {
+      cover.style.setProperty("--cover-delay", `${Math.round(wait + i * ABOUT_INTRO_COVER_OUT_STEP_MS)}ms`);
+      cover.classList.add("is-out");
+    });
+    window.removeEventListener("scroll", onScroll);
+  };
+  const check = () => {
+    ticking = false;
+    if (state !== "in") return;
+    if (isPhone.matches) return;
+    if (tile.getBoundingClientRect().top < window.innerHeight * ABOUT_INTRO_UNCOVER_AT) uncover();
+  };
+  let ticking = false;
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(check);
+  };
+
+  if (tile.classList.contains("is-visible")) showCovers();
+  else new MutationObserver((_, observer) => {
+    if (!tile.classList.contains("is-visible")) return;
+    observer.disconnect();
+    showCovers();
+  }).observe(tile, { attributes: true, attributeFilter: ["class"] });
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", build);
+}
+
 const ABOUT_INTRO_BASE_CREAM_ROWS = 2;
 const ABOUT_INTRO_BASE_LAST_ROW = 3;
 // Per-row recipes for whatever gets inserted, left tile then right tile
@@ -3811,11 +3928,9 @@ const IS_SAFARI = /^((?!chrome|chromium|crios|fxios|edg|opr|android).)*safari/i.
 // "lenisready" once it actually arrives; retry once instead of just
 // giving up on smooth-scroll for the rest of the session.
 function initLuxuryScroll() {
-  // Off in Safari, per explicit request: Safari's own scrolling is
-  // already smooth, and Lenis's per-frame JS scroll there felt laggy
-  // next to Chrome. Everything else already copes with no Lenis (same
-  // path as the CDN failing to load); in-page # links still glide via
-  // the browser's own smooth scroll below.
+  // Off in Safari only, per explicit request (2026-12-11 confirmed:
+  // Safari-only, Chrome and others keep Lenis). Safari uses plain native
+  // scrolling; in-page # links still glide via its own smooth scroll.
   if (IS_SAFARI) {
     for (const link of document.querySelectorAll('a[href^="#"]')) {
       link.addEventListener("click", (e) => {
@@ -3838,12 +3953,9 @@ function initLuxuryScroll() {
     lerp: 0.28, // higher = snappier/closer to native, lower = smoother/heavier
     smoothWheel: true,
   });
-  // Exposed so applyPublicationFamilySwap() (the publication-family AJAX
-  // transition, entirely unrelated to this function otherwise) can reset
-  // scroll position THROUGH Lenis after swapping in a new page's <main>
-  // — a plain native window.scrollTo() there doesn't touch Lenis's own
-  // internal target, which then silently overrides it on the next
-  // animation frame. See that function's own comment for the full story.
+  // Exposed so applyPublicationFamilySwap() can reset scroll position
+  // THROUGH Lenis after swapping in a new page's <main> (a native
+  // window.scrollTo() there gets overridden by Lenis's own target).
   window.__wfwLenis = lenis;
 
   function raf(time) {
@@ -3852,8 +3964,7 @@ function initLuxuryScroll() {
   }
   requestAnimationFrame(raf);
 
-  const anchorLinks = document.querySelectorAll('a[href^="#"]');
-  for (const link of anchorLinks) {
+  for (const link of document.querySelectorAll('a[href^="#"]')) {
     link.addEventListener("click", (e) => {
       const target = document.querySelector(link.getAttribute("href"));
       if (!target) return;
@@ -4066,45 +4177,20 @@ function initRevealOnScroll() {
   // delay — row 1 together, row 2 together 300ms later.
   const splitCtaTiles = document.querySelectorAll(".split-cta__illustration-tile");
   if (splitCtaTiles.length === 4) {
-    splitCtaTiles[0].style.setProperty("--reveal-delay", "0ms");
-    splitCtaTiles[1].style.setProperty("--reveal-delay", "0ms");
-    // The tiles no longer fade themselves (the whole background now grows
-    // from a circle — see .split-cta__illustration-tiles' clip-path in
-    // style.css), so tile 3's delay here now only sets WHEN
-    // initSplitCtaReveal() brings in the flower + text after it: 700ms
-    // (was 1100ms, scaled down with the expand itself going 1.6s -> 1s
-    // per explicit request) lands that as the expand is mostly open
-    // (it only starts turning rectangular ~0.9s in), instead of the
-    // flower fading in over a still-round shape.
-    splitCtaTiles[2].style.setProperty("--reveal-delay", "700ms");
-    splitCtaTiles[3].style.setProperty("--reveal-delay", "700ms");
+    // Tile by tile (doubletake 2026-12-11), like the square-grid
+    // sections: 0/150/300/450ms. The last tile lands on
+    // SPLIT_CTA_ARTWORK_DELAY_MS, which initSplitCtaReveal reads to
+    // bring in the flower + text at the same moment as before.
+    const step = SPLIT_CTA_ARTWORK_DELAY_MS / 3;
+    splitCtaTiles.forEach((tile, i) => tile.style.setProperty("--reveal-delay", `${Math.round(i * step)}ms`));
   }
 
-  // About page "Beyond the Page" photo stack — same override pattern as
-  // splitCtaTiles above (explicit values beat the generic per-parent
-  // index math), needed here because that generic math also counts the
-  // beige circle as a sibling and would space these two photos out more
-  // than wanted. A short, explicit gap instead, per explicit request
-  // that img--2 should follow img--1 "sooner." opacity/translate/rotate
-  // all share this SAME --reveal-delay (see the CSS) — per a later
-  // explicit request that rotate not wait for translate to finish first,
-  // there's no separate flat delay for rotate anymore, so this 120ms gap
-  // now staggers the rotate too, not just the slide/fade.
-  //
-  // BEYOND_PAGE_ENTRANCE_DELAY_MS (base offset added to both, defined
-  // near initBeyondPageTextReveal() below) is separate from the 120ms
-  // stagger between the two — checkAll() above still flips is-visible
-  // on these at the SAME early scroll position as every other tracked
-  // element (that threshold is shared sitewide, not worth forking just
-  // for this section); this offset instead delays when the CSS
-  // transition actually STARTS reacting to that class, per explicit
-  // request that the motion itself started before the section was
-  // scrolled far enough into view to actually watch it happen.
+  // Match the Overview illustration's delay and stagger the two photos.
   const beyondPageImg1 = document.querySelector(".beyond-page__img--1");
   const beyondPageImg2 = document.querySelector(".beyond-page__img--2");
   if (beyondPageImg1 && beyondPageImg2) {
-    beyondPageImg1.style.setProperty("--reveal-delay", `${BEYOND_PAGE_ENTRANCE_DELAY_MS + BEYOND_PAGE_PHOTO_EXTRA_DELAY_MS}ms`);
-    beyondPageImg2.style.setProperty("--reveal-delay", `${BEYOND_PAGE_ENTRANCE_DELAY_MS + BEYOND_PAGE_PHOTO_EXTRA_DELAY_MS + 120}ms`);
+    beyondPageImg1.style.setProperty("--reveal-delay", `${SPLIT_CTA_ARTWORK_DELAY_MS}ms`);
+    beyondPageImg2.style.setProperty("--reveal-delay", `${SPLIT_CTA_ARTWORK_DELAY_MS + 120}ms`);
   }
 
   // Per explicit request, row 2 should just naturally follow row 1 once
@@ -4118,11 +4204,31 @@ function initRevealOnScroll() {
   const splitCtaRow2 = new Set([splitCtaTiles[2], splitCtaTiles[3]].filter(Boolean));
 
   let ticking = false;
+  // Square-grid tiles stagger by ARRIVAL, not DOM position (doubletake
+  // 2026-12-11: section 1's last row "hangs, then the tiles come in
+  // almost all at once"). The DOM-index delays above gave row 4 the
+  // longest wait (~300ms) even though it's also the last to scroll in,
+  // while rows 1-3, usually revealed together on the first scroll,
+  // were only ~23ms apart. Now each batch of tiles that enters view in
+  // the same check cascades from 0ms, GRID_ARRIVAL_STEP_MS apart.
+  // One running queue per grid (not a fresh count per check): tiles
+  // revealed by a LATER scroll step used to start at 0ms and overtake
+  // tiles still waiting from the step before, scrambling the order
+  // (doubletake follow-up 2026-12-11). Each tile now gets the next free
+  // slot after the previous one; a slot already in the past means 0ms.
+  const GRID_ARRIVAL_STEP_MS = 45;
+  const GRID_ARRIVAL_MAX_MS = 450;
+  const gridNextSlot = new Map();
   const checkAll = () => {
     const vh = window.innerHeight;
+    const now = performance.now();
+    const gridArrivals = [];
     const splitCtaRow1Rect = splitCtaRow1 ? splitCtaRow1.getBoundingClientRect() : null;
+    const beyondPageImg1Rect = beyondPageImg1?.getBoundingClientRect();
     for (const el of targets) {
-      const rect = splitCtaRow1Rect && splitCtaRow2.has(el) ? splitCtaRow1Rect : el.getBoundingClientRect();
+      let rect = el === beyondPageImg1 || el === beyondPageImg2 ? beyondPageImg1Rect : null;
+      if (splitCtaRow2.has(el)) rect = splitCtaRow1Rect;
+      rect ??= el.getBoundingClientRect();
       // Was `rect.top < vh * 0.9 && rect.bottom > vh * 0.1` — the lower
       // bound excluded anything that had ALREADY scrolled fully past the
       // top of the viewport, not just anything not yet reached. checkAll()
@@ -4162,10 +4268,30 @@ function initRevealOnScroll() {
       // fully still for a longer stretch than its own delay — read as
       // "waits for the whole section to finish, then a big pause."
       if (inView) {
-        if (!el.classList.contains("is-visible")) el.classList.add("is-visible");
+        if (!el.classList.contains("is-visible")) {
+          // Grid cells (squares AND the image mosaic's pieces, which
+          // fill the left half of section 1's rows 2-4) are queued and
+          // revealed after this loop, in reading order.
+          const grid = el.closest(".square-grid");
+          if (grid && el.matches(".square-grid > .square, .image-mosaic__mask")) {
+            gridArrivals.push({ el, grid, top: rect.top, left: rect.left });
+          } else {
+            el.classList.add("is-visible");
+          }
+        }
       } else if (farAway && REVEAL_RETRIGGER_ENABLED) {
         if (el.classList.contains("is-visible")) el.classList.remove("is-visible");
       }
+    }
+    // Reading order: row by row (tops within a few px count as one row),
+    // then left to right within the row.
+    gridArrivals.sort((a, b) => (Math.abs(a.top - b.top) > 8 ? a.top - b.top : a.left - b.left));
+    for (const { el, grid } of gridArrivals) {
+      const slot = Math.max(now, gridNextSlot.get(grid) || 0);
+      const delay = Math.min(slot - now, GRID_ARRIVAL_MAX_MS);
+      gridNextSlot.set(grid, now + delay + GRID_ARRIVAL_STEP_MS);
+      el.style.setProperty("--reveal-delay", `${Math.round(delay)}ms`);
+      el.classList.add("is-visible");
     }
     ticking = false;
   };
@@ -4582,36 +4708,9 @@ function initQuoteBlockReveal() {
   }
 }
 
-// Similar chain to initMosaicReveal() (masks finish -> scrim ->
-// captions), applied to section 3, but the first handoff fires EARLY
-// rather than waiting for the whole group to finish: the artwork starts
-// sliding up + fading in the moment the 3rd tile BEGINS its own fade
-// (not once all 4 tiles are done) — "transitionstart" is what catches
-// that moment, since it only fires once the tile's own --reveal-delay
-// has elapsed and its opacity transition actually starts running, vs.
-// "transitionend" which would wait for it to finish. Once the artwork's
-// OWN transition finishes, that triggers the 4 text lines to cascade in
-// — this second handoff still waits for a finish, not a start, since
-// there's nothing after it in the chain to get a head start on. Only the
-// tiles are scroll-tracked (see initRevealOnScroll()'s targets); the
-// artwork and text lines exist purely to be chained to.
-// Deterministic timing, NOT transition events: an earlier version
-// triggered the illustration off the trigger tile's own "transitionstart"
-// and the text lines off the illustration's "transitionend." That read
-// as "everything comes in too late" in practice — transitionstart in
-// particular has spotty real-world support (long history of Safari only
-// reliably firing transitionend, not transitionrun/transitionstart), so
-// the illustration was very likely never getting its intended early
-// trigger at all and was instead always falling through to a 1.5s-late
-// safety-net timer, with text lagging even further behind that as a
-// result. Reading the tile's own --reveal-delay (set deterministically
-// by initRevealOnScroll()'s stagger math) and scheduling off plain
-// setTimeout instead removes the dependency on any transition event
-// firing at all — the illustration now starts EXACTLY when tile 3's own
-// fade begins, and the text lines EXACTLY 450ms later (matching
-// .split-cta__illustration's own opacity/transform transition duration),
-// on every browser, every time.
-const SPLIT_CTA_ILLUSTRATION_TRANSITION_MS = 450;
+// The scroll-tracked backdrop tile schedules a shared reveal for the
+// illustration and text. CSS staggers the text lines from that point.
+const SPLIT_CTA_ARTWORK_DELAY_MS = 450;
 // Big asterisk pops in first, small one chases it — same succession the
 // user asked for, using the hero wordmark's own pop-in keyframes
 // (hero-asterisk-intro) rather than a new animation.
@@ -4645,17 +4744,9 @@ function initSplitCtaReveal() {
     if (asteriskSmall) asteriskSmall.classList.remove("is-visible");
   };
 
-  // Settled back on tile 3 (index 2) after trying tiles 1/2 — with a
-  // real, gradual scroll (not an instant jump), the 4 tiles don't
-  // actually reveal in one synced batch the way a synthetic test
-  // suggested; each crosses its own reveal threshold at a different
-  // moment as the page scrolls. Explicitly wanted: the illustration
-  // should start at the same moment tile 3 itself starts (not once the
-  // whole grid has already finished), with the text lines still coming
-  // last in the chain.
-  const triggerTile = tiles[2] || tiles[tiles.length - 1];
+  // Last tile: its --reveal-delay (450ms) is when the flower + text come in.
+  const triggerTile = tiles[tiles.length - 1];
   let showTimer = null;
-  let textTimer = null;
 
   // Kept bidirectional (not a one-shot MutationObserver that disconnects
   // after its first fire, as an earlier version did) — the tile itself
@@ -4678,7 +4769,6 @@ function initSplitCtaReveal() {
     lastKnownVisible = nowVisible;
 
     clearTimeout(showTimer);
-    clearTimeout(textTimer);
     clearTimeout(asteriskTimer);
     if (nowVisible) {
       const delay = parseFloat(triggerTile.style.getPropertyValue("--reveal-delay")) || 0;
@@ -4695,8 +4785,8 @@ function initSplitCtaReveal() {
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             revealIllustration();
+            revealTextLines();
             revealAsterisks();
-            textTimer = setTimeout(revealTextLines, SPLIT_CTA_ILLUSTRATION_TRANSITION_MS);
           });
         });
       }, delay);
@@ -4933,17 +5023,37 @@ function initSloganRing() {
   // hold still only while hovered.
   const asteriskBoilId = "asterisk-boil-slogan-asterisk";
   const asteriskImgs = [...section.querySelectorAll(".slogan-ring__asterisk img")];
-  startAsteriskBoil(asteriskImgs, asteriskBoilId);
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    asteriskImgs.forEach((img) => {
-      img.addEventListener("mouseenter", () => (img.style.filter = ""));
-      img.addEventListener("mouseleave", () => (img.style.filter = `url(#${asteriskBoilId})`));
+  let asteriskBoilReady = false;
+  asteriskImgs.forEach((img) => {
+    img.addEventListener("mouseenter", () => (img.style.filter = ""));
+    img.addEventListener("mouseleave", () => {
+      if (asteriskBoilReady) img.style.filter = `url(#${asteriskBoilId})`;
     });
-  }
+  });
   watchSloganRingHover(section);
 
+  const reveal = () => {
+    section.classList.add("is-revealed");
+    const lastSubtitleLine = section.querySelector(".slogan-ring__sub .slogan-ring__line:last-child");
+    if (!lastSubtitleLine || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    // Defer SVG filter repaints until the last subtitle has finished moving.
+    const finish = (event) => {
+      if (event.target !== lastSubtitleLine || event.propertyName !== "transform") return;
+      lastSubtitleLine.removeEventListener("transitionend", finish);
+      lastSubtitleLine.removeEventListener("transitioncancel", finish);
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      startAsteriskBoil(asteriskImgs, asteriskBoilId);
+      asteriskBoilReady = true;
+      asteriskImgs.find((img) => img.matches(":hover"))?.dispatchEvent(new MouseEvent("mouseenter"));
+    };
+    lastSubtitleLine.addEventListener("transitionend", finish);
+    lastSubtitleLine.addEventListener("transitioncancel", finish);
+  };
+
   if (!("IntersectionObserver" in window)) {
-    section.classList.add("is-revealed", "is-onscreen");
+    reveal();
+    section.classList.add("is-onscreen");
     return;
   }
 
@@ -4951,7 +5061,7 @@ function initSloganRing() {
   new IntersectionObserver(
     (entries, observer) => {
       if (entries.some((e) => e.isIntersecting)) {
-        section.classList.add("is-revealed");
+        reveal();
         observer.disconnect();
       }
     },
@@ -5506,54 +5616,13 @@ function initGetInvolvedPinGrow() {
   window.addEventListener("resize", remeasureAndUpdate);
 }
 
-// About page "Beyond the Page" — same reveal-CHAIN idea as
-// initSplitCtaReveal() above (text fades/slides in once the section's
-// own illustration is already underway, not immediately on page load),
-// but that function early-returns for this page (its own `if (!tiles.
-// length || !illustration) return;` — there's no .split-cta__
-// illustration-tile/.split-cta__illustration here, this section's
-// "illustration" is the 2-photo stack instead). Mirrors that function's
-// own bidirectional-MutationObserver-on-a-trigger-element pattern,
-// watching .beyond-page__img--1 (the earlier of the 2 photos to settle)
-// instead of a tile.
-// Base offset added to .beyond-page__img--1/--2's own --reveal-delay (see
-// initRevealOnScroll() above) — checkAll() flips is-visible on them at the
-// SAME early scroll-position threshold as every other tracked element on
-// the site, which per explicit request fired before the section was
-// scrolled far enough into view to actually watch the entrance play out.
-// This doesn't change WHEN is-visible gets added, only how long the CSS
-// transition waits afterward before reacting to it. BEYOND_PAGE_TEXT_
-// DELAY_MS below is kept in step with this by hand (= this + 600) — see
-// its own comment.
-const BEYOND_PAGE_ENTRANCE_DELAY_MS = 400;
-// Extra wait for the photos (and the asterisk that rides with them) only,
-// so the tan circle gets a head start; the text timing is unchanged.
-const BEYOND_PAGE_PHOTO_EXTRA_DELAY_MS = 500;
-const BEYOND_PAGE_TEXT_DELAY_MS = BEYOND_PAGE_ENTRANCE_DELAY_MS + 600; // matches .beyond-page__img's own opacity transition duration, shifted by the same entrance delay
-// About page "Beyond the Page": the tan circle behind the photos pops in
-// ONCE, the first time the photo stack scrolls into view (adds .is-grown,
-// never removes it, so scrolling away and back doesn't replay it).
-function initBeyondPageCircleScroll() {
-  const circle = document.querySelector(".beyond-page__circle");
-  const box = circle && circle.closest(".beyond-page__images");
-  if (!box) return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
-    circle.classList.add("is-grown");
-    return;
-  }
-  const io = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting)) {
-      circle.classList.add("is-grown");
-      io.disconnect();
-    }
-  }, { threshold: 0.35 });
-  io.observe(box);
-}
-
+// Start the backdrop at the first photo's scroll trigger. The text and
+// asterisk use the same entrance delay as that photo.
 function initBeyondPageTextReveal() {
   const textLines = document.querySelectorAll(".split-cta--beyond-page .split-cta__text-line");
   const asteriskWrap = document.querySelector(".beyond-page__asterisk-wrap");
   const triggerImg = document.querySelector(".beyond-page__img--1");
+  const circle = document.querySelector(".beyond-page__circle");
   if (!textLines.length || !triggerImg) return;
 
   const revealTextLines = () => {
@@ -5562,10 +5631,6 @@ function initBeyondPageTextReveal() {
   const hideTextLines = () => {
     for (const line of textLines) line.classList.remove("is-visible");
   };
-  // Pops in at the SAME moment the photos' own entrance transition
-  // actually starts (BEYOND_PAGE_ENTRANCE_DELAY_MS, not the earlier raw
-  // trigger) — mirrors index.html's own revealAsterisks() firing
-  // alongside revealIllustration() rather than with the (later) text.
   const revealAsterisk = () => {
     if (asteriskWrap) asteriskWrap.classList.add("is-visible");
   };
@@ -5574,7 +5639,6 @@ function initBeyondPageTextReveal() {
   };
 
   let showTimer = null;
-  let asteriskTimer = null;
   let lastKnownVisible = null;
   const sync = () => {
     const nowVisible = triggerImg.classList.contains("is-visible");
@@ -5582,10 +5646,12 @@ function initBeyondPageTextReveal() {
     lastKnownVisible = nowVisible;
 
     clearTimeout(showTimer);
-    clearTimeout(asteriskTimer);
+    circle?.classList.toggle("is-grown", nowVisible);
     if (nowVisible) {
-      asteriskTimer = setTimeout(revealAsterisk, BEYOND_PAGE_ENTRANCE_DELAY_MS + BEYOND_PAGE_PHOTO_EXTRA_DELAY_MS);
-      showTimer = setTimeout(revealTextLines, BEYOND_PAGE_TEXT_DELAY_MS);
+      showTimer = setTimeout(() => {
+        revealTextLines();
+        revealAsterisk();
+      }, SPLIT_CTA_ARTWORK_DELAY_MS);
     } else {
       hideTextLines();
       hideAsterisk();
@@ -5686,6 +5752,17 @@ function initBeyondPageMagneticImages() {
 // asterisks inside, for the same reason as the cursor's (see
 // initCustomCursor()): the wobble stays put while the asterisk turns.
 function initDecorativeBoil() {
+  // Safari (seen in a 2026-12-11 screen recording): a filter on the wrap
+  // never reaches the asterisk spinning inside it, because Safari draws
+  // a CSS-animated child on its own separate layer, so the hero asterisk
+  // showed no wobble at all. In Safari the wobble goes on the spinning
+  // asterisk itself instead (its pattern then turns with it).
+  const isSafari = /^((?!chrome|chromium|crios|fxios|edg|opr|android).)*safari/i.test(navigator.userAgent);
+  const boilTarget = (wrap) => {
+    if (!wrap || !isSafari) return wrap;
+    const spinner = wrap.firstElementChild;
+    return spinner && getComputedStyle(spinner).animationName !== "none" ? spinner : wrap;
+  };
   startAsteriskBoil(
     [
       document.querySelector(".hero__wordmark-asterisk-wrap"),
@@ -5693,7 +5770,7 @@ function initDecorativeBoil() {
       ...document.querySelectorAll(".square__inset-asterisk-wrap"),
       document.querySelector(".beyond-page__asterisk-wrap"),
       ...document.querySelectorAll(".nav__dropdown-visual-asterisk-wrap"),
-    ],
+    ].map(boilTarget),
     "asterisk-boil-hero"
   );
   // Footer's "Word for Word*" wordmark (one PNG, no spin of its own, so
@@ -5701,6 +5778,13 @@ function initDecorativeBoil() {
   // the asterisks' full 3.5 read as too wobbly across the lettering, per
   // explicit follow-up.
   startAsteriskBoil(document.querySelector(".site-footer__title"), "asterisk-boil-wordmark", { strength: 1.75 });
+  // Homepage "What else?" dark box: a much subtler boil than the
+  // asterisks, per the 2026-12-11 Figma — broad, gentle bends (0.05)
+  // that move its edges only ~1.5px either way, so it reads as a
+  // hand-cut shape breathing rather than shaking. On the wrapper, not
+  // the tiles, since their clip-path would trim the outward pushes.
+  // margin 0.03 = ~20px of room past a ~740px box, plenty for 1.5px.
+  startAsteriskBoil(document.querySelector(".split-cta__illustration-bg"), "asterisk-boil-split-cta-bg", { strength: 3, frequency: 0.05, margin: 0.03 });
   // Homepage section 1 tile 7's "—word for word." line — same boil as
   // the cursor companion, per explicit request. Its own filter id so it
   // can be dialed down separately if the lettering reads too wobbly.
@@ -5797,7 +5881,9 @@ function initCustomCursor() {
   // of the 18px box. At the old 20% the asterisk's tips got clipped
   // whenever it was mid-rotation (corners stick out ~1.4x) and grown
   // by the spin/hover scale (up to ~1.7x), per explicit report.
-  const cursorBoil = startAsteriskBoil(wrap, "asterisk-boil-cursor", { margin: 1 });
+  // margin 0.1: the wrap's own padding (style.css) now holds the grown
+  // asterisk, so the filter only needs a few px for the wobble itself.
+  const cursorBoil = startAsteriskBoil(wrap, "asterisk-boil-cursor", { margin: 0.1 });
 
   // Fades out while the pointer is genuinely away from the browser
   // viewport (moved off-screen, or the user switched to another
@@ -5855,6 +5941,11 @@ function initCustomCursor() {
   // brought back down per a further follow-up asking for a smaller
   // hover size.
   const HOVER_SCALE = 1.7;
+  // The glyph is laid out at its max size (style.css, 49px) and drawn at
+  // this fraction of it, so it looks 18px at rest and is never stretched
+  // past its own layout size (which looked blurry in Safari).
+  const CURSOR_GLYPH_LAYOUT_PX = 49;
+  const CURSOR_GLYPH_BASE_SCALE = 18 / CURSOR_GLYPH_LAYOUT_PX;
   const SCALE_LERP = 0.25;
 
   // Spin speed reacts to how fast the REAL mouse is moving (not the
@@ -6002,7 +6093,7 @@ function initCustomCursor() {
     // drawn at its real enlarged size first, then wobbled, and
     // setScale() grows the wobble to match so it stays proportional.
     const totalScale = speedScale * curScale;
-    glyph.style.transform = `rotate(${rotationDeg}deg) scale(${totalScale})`;
+    glyph.style.transform = `rotate(${rotationDeg}deg) scale(${totalScale * CURSOR_GLYPH_BASE_SCALE})`;
     cursorBoil.setScale?.(totalScale);
     wrap.style.transform = `translate(${curX + OFFSET_X}px, ${curY + OFFSET_Y}px) translate(-50%, -50%)`;
     requestAnimationFrame(raf);
