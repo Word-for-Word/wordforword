@@ -2673,15 +2673,21 @@ function startAsteriskBoil(targets, id, overrides = {}) {
       // hoverFrom: which element's hover starts it, when that's not the
       // wobbled element itself (the dropdown's text spans wobble while
       // their whole row is hovered).
-      const trigger = settings.hoverFrom ? settings.hoverFrom(el) : el;
-      trigger.addEventListener("mouseenter", () => {
-        hovered.add(el);
-        el.style.filter = `url(#${activeId})`;
-      });
-      trigger.addEventListener("mouseleave", () => {
-        hovered.delete(el);
-        el.style.filter = "";
-      });
+      // hoverFrom may also return several triggers; hoverIf(el, trigger)
+      // can veto a given hover (the nav underline only wobbles when the
+      // hovered link is the current page's, the one it sits under).
+      const triggers = [].concat(settings.hoverFrom ? settings.hoverFrom(el) : el);
+      for (const trigger of triggers) {
+        trigger.addEventListener("mouseenter", () => {
+          if (settings.hoverIf && !settings.hoverIf(el, trigger)) return;
+          hovered.add(el);
+          el.style.filter = `url(#${activeId})`;
+        });
+        trigger.addEventListener("mouseleave", () => {
+          hovered.delete(el);
+          el.style.filter = "";
+        });
+      }
     });
   } else {
     els.forEach((el) => (el.style.filter = `url(#${activeId})`));
@@ -5833,6 +5839,25 @@ function initDecorativeBoil() {
     [...document.querySelectorAll(".nav__links > li > a")],
     "asterisk-boil-nav",
     { strength: 1.75, hoverOnly: true }
+  );
+  // The current page's underline (.nav__indicator, a separate element,
+  // not part of the link) wobbles along with its link while that link is
+  // hovered, per explicit request 2026-12-12. Same strength/frequency as
+  // the links so the two read as one. Listens on every nav link and only
+  // reacts when the hovered one is .is-active, so it stays right if the
+  // active page changes without a reload. margin 3: the line is ~1px
+  // tall, so the filter needs room several times its height to show the
+  // up/down wobble instead of clipping it flat.
+  startAsteriskBoil(
+    document.querySelector(".nav__indicator"),
+    "asterisk-boil-nav-indicator",
+    {
+      strength: 1.75,
+      hoverOnly: true,
+      margin: 3,
+      hoverFrom: () => [...document.querySelectorAll(".nav__links > li > a")],
+      hoverIf: (el, trigger) => trigger.classList.contains("is-active"),
+    }
   );
   // Every button's arrow wobbles while that button is hovered, per
   // explicit doubletake request. On the whole .arrow-glyph (both arrow
