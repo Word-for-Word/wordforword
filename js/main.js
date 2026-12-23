@@ -6180,6 +6180,9 @@ function buildCarouselLoopClone(sourceSlide) {
   if (photo) {
     const img = document.createElement("img");
     img.className = "featured-carousel__photo";
+    // Keep the phone-size copy (srcset) instead of forcing the full-size
+    // original on phones.
+    if (photo.srcset) { img.srcset = photo.srcset; img.sizes = photo.sizes; }
     img.src = photo.src;
     img.alt = "";
     clone.appendChild(img);

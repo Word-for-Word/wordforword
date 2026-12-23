@@ -544,6 +544,15 @@ def build_carousel_slide_html(article, index, is_first):
     title_attr = html.escape(main, quote=True)
     volume_attr = html.escape(carousel_edition_label(article), quote=True)
     image_src = "/" + html.escape(article["carousel_image"], quote=True)
+    # Phones get a ~1200px copy (<name>-phone.webp next to the image) when
+    # one exists: the originals are ~2800px / 1-1.5MB each, and decoding
+    # all of them made iOS Safari drop and redraw content while scrolling.
+    # No copy (e.g. a new upload from /admin) = same plain src as before.
+    phone_rel = str(Path(article["carousel_image"]).with_name(Path(article["carousel_image"]).stem + "-phone.webp"))
+    srcset_attr = ""
+    if (ROOT / phone_rel).exists():
+        phone_src = "/" + html.escape(phone_rel, quote=True)
+        srcset_attr = f' srcset="{phone_src} 1200w, {image_src} 2800w" sizes="100vw"'
     alt_attr = html.escape(article["illustration_alt"], quote=True)
     hover_tiles = "\n".join(
         '              <div class="featured-carousel__hover-tile" aria-hidden="true"></div>' for _ in range(8)
@@ -592,7 +601,7 @@ def build_carousel_slide_html(article, index, is_first):
     return (
         f'          <div class="{slide_class}"{intro_attr} data-title="{title_attr}" data-edition="{volume_attr}" '
         f'data-number="{number}" data-article-url="{article_url}"{tone_attr}>\n'
-        f'            <img class="featured-carousel__photo" decoding="async" src="{image_src}" alt="{alt_attr}" />\n'
+        f'            <img class="featured-carousel__photo" decoding="async"{srcset_attr} src="{image_src}" alt="{alt_attr}" />\n'
         f"{extra}"
         '            <div class="featured-carousel__hover-tiles">\n'
         f"{hover_tiles}\n"
