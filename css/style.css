@@ -189,6 +189,14 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 html {
+  /* 2026-12-23: no sideways dragging on phones. The homepage's marquee
+     banner made the page ~30px wider than the screen while it animates
+     (its text is clipped, but Chrome still counted the extra width), so a
+     sideways swipe slid the whole page. Set on html only (not body), so
+     body never becomes its own scroll box and position:sticky keeps
+     working. `hidden` first as the fallback for older Safari. */
+  overflow-x: hidden;
+  overflow-x: clip;
   background: var(--color-cream);
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* legacy Edge */
@@ -1963,7 +1971,15 @@ body.header-ready .site-header:not(.nav__dropdown-is-open) {
 }
 .viewport-frame-patch--top-right {
   top: calc(var(--nav-height) - 2px - 15px);
-  right: -15px;
+  /* 2026-12-23: only the on-screen LEFT half of the circle (15x30 at
+     right:0, rounded on the left) instead of a full 30px circle at
+     right:-15px. Looks identical, since the right half was off-screen
+     anyway, but nothing pokes past the edge, so phones can no longer be
+     dragged sideways. (Left-side patches can stay as they are: things
+     off the LEFT edge never make a page scrollable.) */
+  right: 0;
+  width: 15px;
+  border-radius: 15px 0 0 15px;
 }
 /* Bottom corners have no nearby same-color element (nav bar, at the
    top) to help hide a slightly-short patch, so the same 30px size that
@@ -1985,10 +2001,13 @@ body.header-ready .site-header:not(.nav__dropdown-is-open) {
   left: -20px;
 }
 .viewport-frame-patch--bottom-right {
-  width: 40px;
+  /* Same left-half trick as --top-right above: 20x40 at right:0
+     = the visible half of the old 40px circle at right:-20px. */
+  width: 20px;
   height: 40px;
   top: calc(var(--real-vh, 100vh) - 20px);
-  right: -20px;
+  right: 0;
+  border-radius: 20px 0 0 20px;
 }
 
 /* Small flat rectangle covering the last sliver at the bottom corners
@@ -7561,7 +7580,7 @@ body.edition-lightbox-open {
      THIS spanning item's own content height is what actually drives how
      tall those 2 rows end up, so the tiles behind it stretch to match
      its real content exactly rather than guessing a fixed size. */
-  .site-footer__center { grid-column: 1 / -1 !important; grid-row: 1 / -1 !important; padding: 48px 24px; }
+  .site-footer__center { grid-column: 1 / -1 !important; grid-row: 1 / -1 !important; padding: 20px 24px; }
   /* Same !important necessity as above — each dark tile carries its own
      inline grid-column (1-4) written for the desktop 4-column grid;
      without resetting these, columns 3/4 would invent phantom implicit
@@ -8864,7 +8883,8 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
   .publications-main { padding-top: 120px; }
   .publications-category { padding: 0 24px; margin-top: 48px; }
   .publications-articles { padding: 0 24px; }
-  .article-teaser-grid { grid-template-columns: repeat(2, 1fr); }
+  /* minmax(0,1fr), not 1fr: lets the 2 columns shrink on 320px phones instead of a long title forcing the grid ~40px past the screen edge (2026-12-23) */
+  .article-teaser-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ===================================================================
@@ -9537,4 +9557,44 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
     transform: none;
     transition: none;
   }
+}
+
+/* ===================================================================
+   2026-12-23: compact hero titles (About, Get Involved, Publications)
+   fit on phones. Below 700px the title wrap sat at its 385px floor,
+   wider than a phone's hero (100vw minus 2x10px body + 2x32px hero
+   padding), so it ran off the right edge: Publications' asterisk and
+   the title image were cut off at 390px, and the word itself at 320px.
+   The wrap and the word now shrink by the SAME factor (word = 0.2x the
+   wrap, exactly the 77px/385px floor ratio), so the composition inside,
+   which is all percentages of the wrap, is unchanged, just smaller. The
+   wrap may use 22px of the hero's side padding; the negative side
+   margins keep it centred while doing so. Identical to before wherever
+   the screen is wide enough (W = 385px).
+=================================================================== */
+@media (max-width: 699px) {
+  .hero__wordmark-wrap.hero__wordmark-wrap--compact {
+    --hero-title-w: min(385px, calc(100vw - 40px));
+    width: var(--hero-title-w);
+    margin-left: calc((100vw - 84px - var(--hero-title-w)) / 2);
+    margin-right: calc((100vw - 84px - var(--hero-title-w)) / 2);
+  }
+  .hero__wordmark-word--compact {
+    font-size: calc(min(385px, calc(100vw - 40px)) * 0.2);
+  }
+}
+
+/* 2026-12-23: the announcement pop-up's one-line text (nowrap, above) is
+   wider than small phones: on a 320px screen it ran ~60px off the right
+   edge. On narrow screens it may wrap onto a second line instead. */
+@media (max-width: 480px) {
+  .applications-toast__text { white-space: normal; }
+}
+
+/* 2026-12-23: on the smallest phones (under 360px) the 2-column article
+   cards are ~110px wide, narrower than long title words at 28px
+   ("Demystifying", "Philosophy", "Restructuring"), which then poked out
+   of their card. Hyphenate there instead (html lang="en"). */
+@media (max-width: 359px) {
+  .article-teaser__title { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
 }
