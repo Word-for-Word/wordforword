@@ -122,6 +122,9 @@ Publishing starts an automatic rebuild of the site, which usually takes
 
 This part is for people editing the site's code directly.
 
+**Before changing the site's look or code, read [docs/DESIGN.md](docs/DESIGN.md)**: the square-tile rules, palette, fonts
+and code guardrails that keep the site consistent.
+
 ### Running the site on your computer
 
 ```bash
