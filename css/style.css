@@ -9621,6 +9621,19 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
   background: var(--color-cream);
 }
 
+/* TEMPORARY A/B for the frame's bottom edge (see frameMode() in main.js):
+   html.frame-native = plain bottom:0 fixed positioning, which Safari
+   moves itself as the toolbar animates; html.frame-dvh = the dynamic
+   viewport unit. Default (no class) = the JS-tracked --real-vh height. */
+html.frame-native .viewport-frame { height: auto; bottom: 0; }
+html.frame-native .viewport-frame-patch--bottom-left,
+html.frame-native .viewport-frame-patch--bottom-right { top: auto; bottom: -20px; }
+html.frame-native .viewport-frame-speck { top: auto; bottom: 0; }
+html.frame-dvh .viewport-frame { height: calc(100dvh - (var(--nav-height) - 2px)); }
+html.frame-dvh .viewport-frame-patch--bottom-left,
+html.frame-dvh .viewport-frame-patch--bottom-right { top: calc(100dvh - 20px); }
+html.frame-dvh .viewport-frame-speck { top: calc(100dvh - var(--page-margin)); }
+
 /* 2. No scroll fade-in on phones: tiles, cards and marquees are simply
    there. (The fade fought with images still loading in, and stuttered.)
    main.js still adds .is-visible on scroll, so things keyed to it (the

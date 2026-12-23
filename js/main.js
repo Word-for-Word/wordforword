@@ -306,7 +306,27 @@ document.addEventListener("DOMContentLoaded", () => {
 // tracks the transition smoothly instead of jumping at the end of it.
 // Falls back to nothing (CSS's own 100vh fallback takes over) on
 // browsers without visualViewport support.
+// TEMPORARY A/B (2026-12-23): ?frame=js | native | dvh picks how the
+// cream frame's bottom edge follows the phone's toolbar, so Melody can
+// compare them on her iPhone without a redeploy per try. The choice
+// sticks for the tab (sessionStorage). Default = js (the original).
+// Remove this switch once she picks one.
+function frameMode() {
+  let mode = "js";
+  try {
+    const q = new URLSearchParams(location.search).get("frame");
+    if (q === "js" || q === "native" || q === "dvh") sessionStorage.setItem("wfwFrameMode", q);
+    mode = sessionStorage.getItem("wfwFrameMode") || "js";
+  } catch (e) {}
+  return mode;
+}
+
 function initViewportFrameSync() {
+  const mode = frameMode();
+  if (mode !== "js") {
+    document.documentElement.classList.add(`frame-${mode}`);
+    return; // native / dvh are pure CSS: nothing to sync
+  }
   if (!window.visualViewport) return;
   const vv = window.visualViewport;
   function sync() {
