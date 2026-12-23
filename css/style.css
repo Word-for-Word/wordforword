@@ -1764,7 +1764,7 @@ body.header-ready .site-header:not(.nav__dropdown-is-open) {
 .nav__dropdown-asterisk {
   font-family: var(--font-display);
 }
-/* The illustration (assets/images/Dropdown Visual.png), bottom-left per
+/* The illustration (assets/images/Dropdown Visual.webp), bottom-left per
    the Figma mockup. left:0 flush with the true left edge of
    .nav__dropdown, which is itself flush with the true left edge of the
    viewport (.nav__dropdown has no padding/border of its own to inset it
@@ -5460,7 +5460,7 @@ span.split-cta__text-line {
    the square-grid sections), per doubletake request 2026-12-11 — the
    earlier "one clip expanding from a centered square" reveal was removed.
    Delays: 0/150/300/450ms, set in main.js next to SPLIT_CTA_ARTWORK_DELAY_MS. */
-/* Section 3 Artwork.png is portrait or (2428x3132, roughly 3:4) —
+/* Section 3 Artwork.webp is portrait or (2428x3132, roughly 3:4) —
    noticeably taller than this box's own 4:3 ratio, so sizing it to a
    width narrower than the box (not 100%) and letting height:auto follow
    its natural ratio is what produces the "inset on the sides, bleeds
@@ -9597,4 +9597,88 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
    of their card. Hyphenate there instead (html lang="en"). */
 @media (max-width: 359px) {
   .article-teaser__title { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+}
+
+/* ===================================================================
+   2026-12-23 phone polish (Melody, scrolling the live site on her iPhone)
+=================================================================== */
+
+/* 1. The cream frame's bottom edge lagged behind Safari's toolbar
+   collapsing (the JS --real-vh update always lands a beat late), briefly
+   exposing the page below the border. On phones the frame is now sized
+   to the LARGE viewport (100lvh = the screen with the toolbar collapsed),
+   which never changes while scrolling, so there's nothing to lag. While
+   the toolbar is showing, the frame's bottom edge simply sits behind it. */
+@supports (height: 100lvh) {
+  @media (max-width: 720px) {
+    .viewport-frame { height: calc(100lvh - (var(--nav-height) - 2px)); }
+    .viewport-frame-patch--bottom-left,
+    .viewport-frame-patch--bottom-right { top: calc(100lvh - 20px); }
+    .viewport-frame-speck { top: calc(100lvh - var(--page-margin)); }
+  }
+}
+
+/* 2. No scroll fade-in on phones: tiles, cards and marquees are simply
+   there. (The fade fought with images still loading in, and stuttered.)
+   main.js still adds .is-visible on scroll, so things keyed to it (the
+   mosaic captions, the quote overlay, the split-CTA artwork entrance)
+   keep working. The covers over photos (*__mask) start out of the way. */
+@media (max-width: 720px) {
+  .square,
+  .split-cta__illustration-tile,
+  .publication-card,
+  .marquee-banner--scrolling,
+  .team-bio,
+  .mosaic-reveal,
+  .split-cta__text-line {
+    opacity: 1;
+    transform: none;
+    transition-property: filter;
+  }
+  .image-mosaic__mask,
+  .featured-carousel__mask,
+  .quote-block__mask {
+    opacity: 0;
+    transition: none;
+  }
+}
+
+/* 3. The open phone menu fills the whole screen below the nav bar (it
+   used to stop right under its last link), and the page behind it can't
+   scroll while it's open. On phones the panel is always full height and
+   the slide-open is a top-down clip-path reveal (same timing/easing as
+   the desktop-era 0fr -> 1fr height animation it replaces, which can't
+   coexist with a fixed full-screen height). */
+@media (max-width: 720px) {
+  .nav__mobile-dropdown {
+    bottom: 0;
+    grid-template-rows: 1fr;
+    clip-path: inset(0 0 100% 0);
+    transition:
+      clip-path 0.4s cubic-bezier(0.33, 1, 0.68, 1),
+      visibility 0s linear 0.4s;
+  }
+  .nav__mobile-dropdown.is-open {
+    grid-template-rows: 1fr;
+    clip-path: inset(0 0 0 0);
+    transition:
+      clip-path 0.4s cubic-bezier(0.33, 1, 0.68, 1),
+      visibility 0s linear 0s;
+  }
+  .nav__mobile-dropdown-inner,
+  .nav__mobile-dropdown.is-open .nav__mobile-dropdown-inner {
+    padding: 12px 24px 24px;
+    overflow-y: auto;
+  }
+  html:has(.nav__mobile-dropdown.is-open),
+  html:has(.nav__mobile-dropdown.is-open) body {
+    overflow: hidden;
+  }
+}
+
+/* 4. Less empty space above and below the scrolling marquee text on
+   phones (the strip was 53px tall for 26px of text). */
+@media (max-width: 720px) {
+  .marquee-banner { padding: 4px 0; }
+  .marquee-banner__track { line-height: 1.15; }
 }
