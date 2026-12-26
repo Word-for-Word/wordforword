@@ -5,10 +5,25 @@ name: Build and deploy
 # Pages. This is what makes a Decap CMS submission (which just commits a
 # new .md file) actually show up as a live page — nobody needs to run
 # anything by hand.
+#
+# Kept deliberately quick (push -> live in roughly half a minute):
+#   - one job instead of two, so there's only one wait for a free runner
+#   - the two big magazine PDFs (Git LFS, ~88 MB) come from a cache
+#     instead of being re-downloaded from LFS on every deploy
+#   - the deploy step checks "is it live yet?" every second instead of
+#     every 5 seconds
+#   - pushes that only touch notes (README.md, docs/) skip the deploy
 
 on:
   push:
     branches: [main]
+    # Only notes that aren't part of the site's pages. Do NOT add "**.md"
+    # here — content/articles/*.md are real articles and must deploy.
+    paths-ignore:
+      - "README.md"
+      - "docs/**"
+      - ".gitignore"
+      - ".gitattributes"
   workflow_dispatch:
 
 permissions:
@@ -21,12 +36,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Plain checkout (no lfs: true) — the PDFs are filled in from the
+      # cache just below, and only downloaded from LFS when they changed.
       - uses: actions/checkout@v4
+
+      - name: Work out which LFS files this commit needs
+        id: lfs
+        run: echo "key=$(git lfs ls-files --long | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore LFS files from cache
+        uses: actions/cache@v4
         with:
-          lfs: true
+          path: .git/lfs
+          key: lfs-${{ steps.lfs.outputs.key }}
+          restore-keys: lfs-
+
+      - name: Fill in LFS files (downloads only what the cache didn't have)
+        run: git lfs pull
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -34,17 +68,12 @@ jobs:
       # standard-library-only (see its own docstring for why).
       - name: Build article pages
         run: python3 scripts/build_articles.py
-      - uses: actions/configure-pages@v5
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          reporting_interval: 1000
