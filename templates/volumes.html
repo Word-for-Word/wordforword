@@ -16,8 +16,10 @@
   <meta name="twitter:title" content="Volumes — Word for Word" />
   <meta name="twitter:description" content="{{DESCRIPTION}}" />
   <meta name="twitter:image" content="{{OG_IMAGE_URL}}" />
-  <link rel="icon" type="image/png" sizes="32x32" href="{{BASE}}assets/images/Favicon.png" />
-  <link rel="icon" type="image/png" sizes="304x304" href="{{BASE}}assets/images/Logo.png" />
+  <!-- Only the logo is listed here, so search engines show it. main.js swaps
+       the browser tab to the animated red asterisk for real visitors. -->
+  <link rel="icon" href="{{BASE}}favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="192x192" href="{{BASE}}assets/images/favicon-logo-192.png" />
   <link rel="stylesheet" href="{{BASE}}css/style.css?v={{CSS_VERSION}}" />
   <!-- PostHog analytics -->
   <script>

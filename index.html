@@ -26,8 +26,10 @@
       "description": "The University of Pennsylvania's only undergraduate medical humanities journal."
     }
   </script>
-  <link rel="icon" type="image/png" sizes="32x32" href="/assets/images/Favicon.png" />
-  <link rel="icon" type="image/png" sizes="304x304" href="/assets/images/Logo.png" />
+  <!-- Only the logo is listed here, so search engines show it. main.js swaps
+       the browser tab to the animated red asterisk for real visitors. -->
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/favicon-logo-192.png" />
   <!-- Stamped before any external resource request below (fonts, the
        Lenis CDN script) so initIntroReveal() in main.js can measure how
        long THOSE took on a cold/first-in-a-while load and subtract it
@@ -148,7 +150,7 @@
       img.src = `assets/images/Asterisk ${n}.png`;
     }
   </script>
-  <link rel="stylesheet" href="/css/style.css?v=484" />
+  <link rel="stylesheet" href="/css/style.css?v=485" />
   <!-- PostHog analytics -->
   <script>
     !(function (t, e) {
@@ -1703,6 +1705,6 @@
        stylesheet above either, so DOMContentLoaded (and this file's own
        intro reveal) can fire promptly regardless of how slow either of
        those is. -->
-  <script src="/js/main.js?v=305" defer></script>
+  <script src="/js/main.js?v=306" defer></script>
 </body>
 </html>

@@ -73,3 +73,13 @@ Credits on the site are public, so they must be exact.
 - **Publishing:** pushing to `main` publishes the live site within a few minutes.
 - **Temporarily hidden:** on the Publications page, the Spotlight section, quote block and partner logos are hidden
   (`templates/publications.html`, marked `TEMPORARY`). Un-hide them once Spotlight has real content.
+- **Favicon:** the page HTML lists only the logo (`favicon.ico` and `assets/images/favicon-logo-192.png`), so search
+  results show the logo. `initAnimatedFavicon()` in `main.js` switches the browser tab to the animated red asterisk for
+  visitors. Don't add the asterisk back as an HTML `<link rel="icon">`: Google chose it over the logo for months.
+- **Don't reset `transform` wholesale.** Many elements need a transform to look right: the carousel's diamond buttons are
+  squares turned 45°, and the progress diamonds are centred with `translateX(-50%)`. When switching off a slide-in
+  animation, reset `transform` only on the classes that actually slide.
+- **Nothing may stick out past the screen edge, not even invisible layers.** Phones widen the whole page to fit anything
+  that overflows (even with `overflow-x: clip` on `html`), and visitors can then drag the page sideways. This includes
+  spinning or masked decorations whose hidden corners extend past the edge: clip them with `overflow: clip` on their
+  own box.

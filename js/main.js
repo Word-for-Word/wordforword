@@ -6559,11 +6559,25 @@ function initCarouselReveal() {
 // are the splash PNGs padded to squares (Favicon frame N.png) so the
 // non-square asterisks don't get stretched. Skipped entirely for
 // prefers-reduced-motion.
+//
+// 2026-12-26: the page HTML now lists ONLY the logo (favicon.ico +
+// favicon-logo-192.png), so Google's search results show the logo, not
+// the asterisk (it used to pick the asterisk). This function then turns
+// the tab icon into the asterisk for real visitors: it drops the logo
+// links and adds its own. Crawlers are skipped so they keep seeing the
+// logo even when they run the page's scripts.
 function initAnimatedFavicon() {
-  const link = document.querySelector('link[rel="icon"][sizes="32x32"]');
-  if (!link) return;
+  if (/bot|crawl|spider|slurp|google|lighthouse/i.test(navigator.userAgent)) return;
+  const logoLink = document.querySelector('link[rel="icon"][href*="favicon-logo-192.png"]');
+  if (!logoLink) return;
+  const base = logoLink.getAttribute("href").replace(/favicon-logo-192\.png$/, "");
+  document.querySelectorAll('link[rel="icon"]').forEach((l) => l.remove());
+  const link = document.createElement("link");
+  link.rel = "icon";
+  link.type = "image/png";
+  link.href = base + "Favicon.png";
+  document.head.appendChild(link);
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const base = link.getAttribute("href").replace(/Favicon\.png$/, "");
   const frames = [
     { src: base + "Favicon frame 1.png", holdMs: 550 },
     { src: base + "Favicon frame 2.png", holdMs: 550 },

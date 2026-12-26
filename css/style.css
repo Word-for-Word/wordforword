@@ -9182,6 +9182,10 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
      restores it while still keeping the entrance itself instant
      (opacity:1, no transition, inherited from the rule above). */
   .nav-entrance-item.nav__logo { transform: translateY(-50%); }
+  /* Same for the carousel: its buttons are diamonds only because of
+     their 45° turn, and the progress row is centred with translateX. */
+  .featured-carousel__nav.mosaic-reveal { transform: translateY(-50%) rotate(45deg); }
+  .featured-carousel__indicators.mosaic-reveal { transform: translateX(-50%); }
   /* The grow entrance lives on .applications-toast's own opacity/width
      (see that rule's own comment) plus __text/__close's opacity, both
      neutralized here. opacity: 1 on the base (non-.is-open) rule too,
@@ -9651,8 +9655,17 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
   .mosaic-reveal,
   .split-cta__text-line {
     opacity: 1;
-    transform: none;
     transition-property: filter;
+  }
+  /* Only the things that SLIDE up into place get their offset cleared.
+     (A blanket transform:none here once wiped the carousel buttons' 45°
+     turn, making the diamonds squares with tilted arrows, and un-centred
+     the progress diamonds, which use translateX(-50%).) */
+  .publication-card,
+  .team-bio,
+  .mosaic-reveal--slide,
+  .split-cta__text-line {
+    transform: none;
   }
   .image-mosaic__mask,
   .featured-carousel__mask,
@@ -9698,4 +9711,67 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
 @media (max-width: 720px) {
   .marquee-banner { padding: 4px 0; }
   .marquee-banner__track { line-height: 1.15; }
+}
+
+/* ===================================================================
+   2026-12-26 phone polish, round 5 (Melody, on her iPhone)
+=================================================================== */
+/* 1. The title asterisk was a bit large on phones. Phones were drawing it
+   at about a third of the letter height (desktop: about a fifth), because
+   --hero-asterisk-size bottoms out at 33px while the title keeps
+   shrinking. About 15% smaller now, on the homepage and the inner-page
+   titles alike. Its position is still measured live off the letter by
+   positionHeroAsterisk() in main.js, so only the size changes. */
+@media (max-width: 699px) {
+  .hero__wordmark-asterisk-wrap {
+    width: 28px;
+  }
+  .hero__wordmark-asterisk-wrap--compact {
+    width: calc(min(385px, calc(100vw - 40px)) * 0.2 * 0.28);
+  }
+}
+
+/* 2. The three menu-icon lines looked unequal (the middle one thinner).
+   They were 1.5px thick at a half-pixel height (translateY(-50%) of a
+   34.5px button), so each line straddled screen pixels and got
+   blurred differently. Now the button is placed with a plain `top`
+   (no centring transform), and its height comes out to whole pixels, so
+   every line starts on a real screen pixel: 1.5px = 3 device pixels on
+   2x screens, 5/3px = 5 device pixels on 3x iPhones. */
+@media (max-width: 720px) {
+  .nav__hamburger {
+    top: calc(var(--nav-item-center) - 18px);
+    padding: 10px 8px 11px;
+    transform: none;
+  }
+  .nav-entrance-item.nav__hamburger { transform: translateY(-32px); }
+  .site-header.is-visible .nav-entrance-item.nav__hamburger { transform: none; }
+}
+@media (max-width: 720px) and (min-resolution: 2.5dppx) {
+  .nav__hamburger-line { height: calc(5px / 3); }
+}
+
+/* 3. The progress diamonds now sit level with the "(01)" counter: their
+   row is as tall as the counter's line of text (same font, size and
+   line-height), so both share one centre line, 40px up from the
+   carousel's bottom edge. */
+.featured-carousel__indicators {
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  line-height: 1.4;
+  height: 1.4em;
+}
+
+/* 4. The homepage could be dragged ~35px sideways on phones (Melody's
+   iPhone, Safari and Chrome alike). Cause: each spinning asterisk in the
+   split illustration holds a texture square 148% its size, counter-
+   rotating. The asterisk-shaped mask hides the square's corners, but a
+   mask doesn't stop those invisible corners counting as page width, and
+   near the right edge they reached ~35px past the screen. Phones widen
+   the page to fit (html's overflow-x:clip doesn't stop that), leaving
+   slack to swipe into. Clipping to the asterisk's own box changes
+   nothing visible: the mask already shows only what's inside it. */
+.split-cta__illustration-asterisk {
+  overflow: hidden;
+  overflow: clip;
 }
