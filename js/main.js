@@ -542,6 +542,7 @@ function initEditionLightbox() {
   let currentDoc = null;
   let currentDocUrl = null;
   let currentPage = 1;
+  let lastShownPage = 1; // last page actually drawn on the canvas
   let renderToken = 0; // guards against a slow previous render landing after a newer one started
   let currentRenderTask = null; // pdf.js refuses a 2nd concurrent render() on the same canvas
   let lastFocusedEl = null;
@@ -875,6 +876,19 @@ function initEditionLightbox() {
       currentRenderTask.cancel();
       currentRenderTask = null;
     }
+    // Only reachable now that pages download on demand (see getDocument()
+    // in openLightbox()): if the connection drops before a page's bytes
+    // arrive, step back to the last page that did show, so the counter
+    // doesn't claim a page that isn't on screen and pressing next again
+    // retries it.
+    const onLoadFailed = (err) => {
+      if (token !== renderToken) return;
+      if (err && err.name === "RenderingCancelledException") return;
+      currentRenderTask = null;
+      currentPage = lastShownPage;
+      updatePageUi(lastShownPage, doc.numPages);
+      pageCountEl.textContent = "Couldn't load that page. Check your connection and try again.";
+    };
     doc.getPage(pageNum).then((page) => {
       if (token !== renderToken) return; // a newer page/doc was requested meanwhile
       const viewport = page.getViewport({ scale: RENDER_SCALE });
@@ -890,16 +904,38 @@ function initEditionLightbox() {
           // Only actually matters the first time (crossfades the shimmer
           // skeleton out) — a no-op re-add on every later page turn.
           pageWrapEl.classList.add("is-ready");
+          lastShownPage = pageNum;
+          prefetchPage(doc, pageNum + 1);
         },
-        () => {
+        (err) => {
           // Rejects when cancel() above interrupts it — expected, not an
           // error, whichever render actually wins updates the canvas
           // instead.
           if (token !== renderToken) return;
           currentRenderTask = null;
+          onLoadFailed(err);
         }
       );
-    });
+    }, onLoadFailed);
+  }
+
+  // With range loading (see getDocument() in openLightbox()), a page's
+  // bytes are only downloaded when it's first needed. Asking pdf.js for
+  // the next page's operator list loads that page's images and fonts in
+  // the background while someone is still reading the current one, so
+  // turning the page doesn't wait on the network. One page ahead only,
+  // so bytes stay close to what's actually read.
+  const prefetched = new WeakMap(); // doc -> Set of page numbers
+  function prefetchPage(doc, pageNum) {
+    if (!doc || pageNum < 1 || pageNum > doc.numPages) return;
+    let seen = prefetched.get(doc);
+    if (!seen) prefetched.set(doc, (seen = new Set()));
+    if (seen.has(pageNum)) return;
+    seen.add(pageNum);
+    doc
+      .getPage(pageNum)
+      .then((page) => page.getOperatorList())
+      .catch(() => seen.delete(pageNum)); // a dropped connection: try again on the next turn
   }
 
   function goToPage(pageNum) {
@@ -944,6 +980,7 @@ function initEditionLightbox() {
 
     if (currentDocUrl === url && currentDoc) {
       currentPage = 1;
+      lastShownPage = 1;
       updatePageUi(1, currentDoc.numPages);
       renderPage(1);
       return;
@@ -958,11 +995,27 @@ function initEditionLightbox() {
     prevBtn.disabled = true;
     nextBtn.disabled = true;
     loadPdfJs()
-      .then((pdfjsLib) => pdfjsLib.getDocument(url).promise)
+      .then((pdfjsLib) =>
+        // Fetch only the pieces of the PDF the page being shown needs
+        // (HTTP range requests, which GitHub Pages supports), instead of
+        // pdf.js's default of streaming the WHOLE file in the background.
+        // The edition PDFs are 22-66 MB. Measured 2026-12-26: opening
+        // Volume 1 downloaded all 66 MB; now about 3 MB for page 1, plus
+        // roughly 0.5-1.3 MB per page actually read. prefetchPage() below
+        // keeps page turns quick by loading the next page early. Default
+        // 64 KB chunks measured fastest on slow phone connections
+        // (256 KB and 1 MB chunks were slower).
+        pdfjsLib.getDocument({
+          url,
+          disableStream: true,
+          disableAutoFetch: true,
+        }).promise
+      )
       .then((doc) => {
         currentDoc = doc;
         currentDocUrl = url;
         currentPage = 1;
+        lastShownPage = 1;
         updatePageUi(1, doc.numPages);
         renderPage(1);
       })
