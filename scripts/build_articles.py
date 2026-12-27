@@ -838,6 +838,15 @@ def main():
     update_homepage_carousel(all_articles)
     update_instagram_feed()
 
+    # Live site only: ship style.css/main.js without their (very long)
+    # comments. GitHub Actions sets GITHUB_ACTIONS=true, so the deploy
+    # does this to its own throwaway copy; the repo and local previews
+    # keep every comment. See scripts/strip_comments.py.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        from strip_comments import strip_site_assets
+
+        strip_site_assets()
+
 
 if __name__ == "__main__":
     try:
