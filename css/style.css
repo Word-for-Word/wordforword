@@ -183,6 +183,19 @@
   font-style: italic;
 }
 
+/* Dynalight (Google Fonts, SIL Open Font License, free for web use) —
+   the cursive word in each page's hero title ("for", "Us", "Our",
+   "Get"). Replaced the old PNG images of those words 2026-12-28 so they
+   can come in letter by letter like the rest of the title. Self-hosted
+   for the same ad-blocker reason as Instrument Serif above. Latin
+   subset only (all these words need). */
+@font-face {
+  font-family: "Dynalight";
+  src: url("../assets/Dynalight-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
+
 /* ===================================================================
    Reset
 =================================================================== */
@@ -2184,9 +2197,46 @@ main {
   /* See .hero__wordmark-word--1's own --squash-base comment. */
   --squash-base: translate(5px, 7px);
 }
+/* 2026-12-28: the cursive word ("for" here, "Us"/"Our"/"Get" on the
+   other pages) is live Dynalight text now, not a PNG, so it can come in
+   letter by letter like the serif words. Sizes and spots come from her
+   Figma frames (1016:917, 666:4994, 666:5003, 897:1550), written as
+   ratios of the SERIF word's size so they scale with it:
+   - the wrap's own font-size below = the serif word's size (keep these
+     clamps in sync with .hero__wordmark-word / --compact's);
+   - .hero__wordmark-for's em size = Figma's script size / serif size;
+   - data-script-dx / data-script-top on the wrap (in the HTML) = Figma's
+     offsets / serif size, applied by positionHeroWordmarkFor() in main.js.
+   Two copies of the letters: a cream "halo" behind (the Figma OUTSIDE
+   stroke, about 0.0355em, so 0.071em here since half a CSS stroke hides
+   under the fill), and the red letters on top. Separate layers because a
+   stroke on each letter would cut into the letter before it. Both copies
+   carry the same per-letter delays so they arrive together. */
+.hero__wordmark-for-wrap {
+  font-size: clamp(104px, 14.85vw, 192px);
+}
+@media (max-width: 720px) {
+  .hero__wordmark-for-wrap {
+    font-size: clamp(84px, 30vw, 192px);
+  }
+}
 .hero__wordmark-for {
-  width: 48%;
-  height: auto;
+  position: relative;
+  font-family: "Dynalight", cursive;
+  font-weight: 400;
+  font-size: calc(140.78em / 197.89);
+  line-height: 0.95;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--color-red);
+}
+.hero__wordmark-script-halo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--color-cream);
+  -webkit-text-stroke: 0.071em var(--color-cream);
+  paint-order: stroke fill;
 }
 /* Sits near the top of the "d" in the second "Word", spilling past its
    right edge into the empty margin. The wrap holds position + the
@@ -2393,10 +2443,16 @@ main {
      down into it (per explicit request, for publications: into its
      bottom third) rather than centering through it. */
   align-items: flex-start;
-  transform: translateY(13%);
+  /* Placed by positionHeroWordmarkFor() in main.js from the Figma
+     ratios (data-script-top/-dx in the HTML) since 2026-12-28; this
+     plain no-JS fallback just leaves it at the top. Was translateY(13%),
+     tuned to the old PNG's box. */
+  transform: none;
+  /* = .hero__wordmark-word--compact's size, see .hero__wordmark-for. */
+  font-size: clamp(77px, 11vw, 143px);
   /* Overrides the base .hero__wordmark-for-wrap's own --squash-base
      the same way it overrides that rule's `transform` above. */
-  --squash-base: translateY(13%);
+  --squash-base: none;
   /* Sits BEHIND the word (z-index: 2 above) — homepage's own for-wrap
      is on top of the placeholder since "for" bridges/overlaps both
      words there; here it's the reverse per explicit request. */
@@ -2406,7 +2462,12 @@ main {
   /* Smaller than the homepage's own 48% — this is a lead-in flourish
      above the headline word here, not a same-scale overlay bridging two
      words. */
-  width: 30%;
+  /* Figma: "Our"/"Get" 170px over a 160px serif word. */
+  font-size: calc(170em / 160);
+}
+/* Figma: "Us" 196.24px against a 194.62px "About". */
+.hero__wordmark-for--compact.hero__wordmark-for--about {
+  font-size: calc(196.24em / 194.62);
 }
 .hero__wordmark-asterisk-wrap--compact {
   /* Homepage's own asterisk (var(--hero-asterisk-size)) is sized to
@@ -2522,7 +2583,10 @@ main {
   z-index: 1;
 }
 .hero__wordmark-for-wrap--about {
-  align-items: flex-end;
+  /* 2026-12-28: placed by positionHeroWordmarkFor() from the Figma
+     ratios now (see .hero__wordmark-for); the old flex-end +
+     translateY(-47%) translateX(16px) below was tuned to the PNG. */
+  align-items: flex-start;
   /* -45% (up from the shared rule's own -13%-down) tuned by eye so "Us"
      genuinely overlaps "About"'s own bottom edge — see this rule's own
      earlier comment. -48% per explicit follow-up feedback: -53% (an
@@ -2540,8 +2604,8 @@ main {
      computes a Y correction on the OUTER wrap, never touches X). X was a
      flat 14px until "move it a tiny tiny tiny bit to the right" bumped it
      to 16px. */
-  transform: translateY(-47%) translateX(16px);
-  --squash-base: translateY(-47%) translateX(16px);
+  transform: none;
+  --squash-base: none;
   z-index: 2;
 }
 
@@ -7998,12 +8062,22 @@ body.edition-lightbox-open {
    triggers this off the INNER element's .is-visible (added by
    initIntroReveal() in main.js) without main.js needing to know or care
    that this wrapper-level animation exists at all. */
+/* 2026-12-28: the cursive word squashes on .hero__wordmark-for (its own
+   box), not on .hero__wordmark-for-wrap. That wrap covers the WHOLE title
+   box, so stretching it from its bottom lifted the cursive word 20-40px
+   at the start (more the higher it sits), cancelling most of its letters'
+   36px rise. It read as a bounce in place instead of floating up. The
+   wrap keeps only its plain JS-set translate now; --squash-base is reset
+   here so the word doesn't inherit (and double) that translate. */
 .hero__wordmark-word,
-.hero__wordmark-for-wrap {
+.hero__wordmark-for {
   transform-origin: 50% 100%;
 }
+.hero__wordmark-for {
+  --squash-base: none;
+}
 body:not(.intro-finished) .hero__wordmark-word:has(> .hero__title-exit.is-visible),
-body:not(.intro-finished) .hero__wordmark-for-wrap:has(> .hero__title-exit.is-visible) {
+body:not(.intro-finished) .hero__wordmark-for:has(> .hero__title-exit.is-visible) {
   animation: hero-title-squash-stretch 0.8s cubic-bezier(0.33, 1, 0.68, 1) forwards;
   animation-delay: var(--intro-delay, 0ms);
 }
@@ -8106,8 +8180,10 @@ body.intro-finished .hero__title-exit {
 body.intro-finished .hero__wordmark-word--1 .hero__title-exit.is-visible {
   transition-delay: 0.05s;
 }
-body.intro-finished .hero__wordmark-for.is-visible {
-  transition-delay: 0.13s;
+body.intro-finished .hero__wordmark-for .hero__title-exit.is-visible .hero__title-letter {
+  /* The cursive word is lettered now (2026-12-28), so its 0.13s
+     re-entry stagger moved from the whole image to each letter. */
+  transition-delay: calc(0.13s + var(--letter-delay, 0ms));
 }
 body.intro-finished .hero__wordmark-word--2 .hero__title-exit.is-visible {
   transition-delay: 0.35s;
@@ -9584,6 +9660,10 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
     margin-right: calc((100vw - 84px - var(--hero-title-w)) / 2);
   }
   .hero__wordmark-word--compact {
+    font-size: calc(min(385px, calc(100vw - 40px)) * 0.2);
+  }
+  /* Keep in sync with the line above (see .hero__wordmark-for). */
+  .hero__wordmark-for-wrap--compact {
     font-size: calc(min(385px, calc(100vw - 40px)) * 0.2);
   }
 }

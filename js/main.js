@@ -3242,11 +3242,12 @@ function positionHeroAsterisk() {
 // guessing, so it holds regardless of viewport size, same as the
 // asterisk fix.
 function positionHeroWordmarkFor() {
-  const wrap = document.querySelector(".hero__wordmark-wrap");
-  const word1 = document.querySelector(".hero__wordmark-word--1");
-  const word2 = document.querySelector(".hero__wordmark-word--2");
   const forWrap = document.querySelector(".hero__wordmark-for-wrap");
-  if (!wrap || !word1 || !word2 || !forWrap) return;
+  const wrap = forWrap && forWrap.closest(".hero__wordmark-wrap");
+  const script = forWrap && forWrap.querySelector(".hero__wordmark-for");
+  const word2 = wrap && wrap.querySelector(".hero__wordmark-word--2");
+  if (!wrap || !script || !word2) return;
+  const word1 = wrap.querySelector(".hero__wordmark-word--1");
 
   // Same offsetTop/Left-based approach as positionHeroAsterisk() above —
   // ignores every transform up the chain (transient scroll-exit ones
@@ -3255,33 +3256,46 @@ function positionHeroWordmarkFor() {
   // translateY) via getTranslateY, a plain read with no risk of
   // interrupting any live transition. See that function's own comment
   // for the full reasoning.
-  const placeholder = document.querySelector(".hero__wordmark-placeholder");
+  const placeholder = wrap.querySelector(".hero__wordmark-placeholder");
   const placeholderNudge = placeholder ? getTranslateY(placeholder) : 0;
+  const serifSize = parseFloat(getComputedStyle(word2).fontSize) || 0;
 
-  const word1Bottom =
-    offsetRelativeTo(word1, wrap).top +
-    word1.offsetHeight +
-    placeholderNudge +
-    getTranslateY(word1);
-  const word2Top = offsetRelativeTo(word2, wrap).top + placeholderNudge + getTranslateY(word2);
+  // 2026-12-28: the cursive word is live Dynalight text placed from her
+  // Figma frames. data-script-dx = how far right of the serif word's
+  // centre the cursive word's centre sits, and data-script-top = where
+  // its top sits below the serif word's top, both in units of the serif
+  // word's font size (Figma numbers / serif size; see .hero__wordmark-for
+  // in style.css). Measured from the element's natural (pre-transform)
+  // spot, so the result is the same whenever this runs.
+  const dx = parseFloat(forWrap.dataset.scriptDx) || 0;
+  const scriptPos = offsetRelativeTo(script, wrap);
+  const word2Pos = offsetRelativeTo(word2, wrap);
+  const word2Top = word2Pos.top + placeholderNudge + getTranslateY(word2);
+  const translateX =
+    word2Pos.left + word2.offsetWidth / 2 + dx * serifSize -
+    (scriptPos.left + script.offsetWidth / 2);
 
-  // forWrap is flex-centered (align-items: center) over the wrap's FULL
-  // height by default — i.e. naturally sitting at wrapHeight / 2. The
-  // translateY below is just the delta from that natural center to the
-  // real midpoint between the two words, so it composes with (rather
-  // than replaces) the existing centering.
-  const midpoint = (word1Bottom + word2Top) / 2;
-  const translateY = midpoint - wrap.offsetHeight / 2;
+  let translateY;
+  if (word1 && forWrap.dataset.scriptTop === undefined) {
+    // Homepage: centred on the real midpoint between "Word" and "Word"
+    // (Figma's "for" sits within 0.3px of that midpoint).
+    const word1Bottom =
+      offsetRelativeTo(word1, wrap).top +
+      word1.offsetHeight +
+      placeholderNudge +
+      getTranslateY(word1);
+    const midpoint = (word1Bottom + word2Top) / 2;
+    translateY = midpoint - (scriptPos.top + script.offsetHeight / 2);
+  } else {
+    const topRatio = parseFloat(forWrap.dataset.scriptTop) || 0;
+    translateY = word2Top + topRatio * serifSize - scriptPos.top;
+  }
 
-  // Horizontal nudge (5px) is left as-is — only the vertical position
-  // was reported as drifting. --squash-base has to be kept in sync with
-  // this same value: it's the base the intro squash-stretch entrance
-  // animation composes with (see @keyframes hero-title-squash-stretch),
-  // and that animation OVERRIDES a plain `transform` for as long as it's
-  // running — a stale --squash-base would make the entrance land on the
-  // old guessed position for a moment before this function's own next
-  // trigger corrected it.
-  const transformValue = `translate(5px, ${translateY.toFixed(1)}px)`;
+  // --squash-base has to be kept in sync with this same value: it's the
+  // base the intro squash-stretch entrance animation composes with (see
+  // @keyframes hero-title-squash-stretch), and that animation OVERRIDES
+  // a plain `transform` for as long as it's running.
+  const transformValue = `translate(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px)`;
   forWrap.style.transform = transformValue;
   forWrap.style.setProperty("--squash-base", transformValue);
 }
@@ -3457,6 +3471,7 @@ function positionAboutHeroTitle() {
   // call (resize, fonts.ready) would measure an already-corrected
   // position and compound the offset instead of recomputing it fresh.
   wrap.style.transform = "none";
+  positionHeroWordmarkFor(); // the cursive word's spot feeds the measurement below
   const wrapRect = wrap.getBoundingClientRect(); // wrap itself carries no transient transform
   const textTop = offsetRelativeTo(text, wrap).top + getTranslateY(text);
   const textBottom = textTop + text.offsetHeight;

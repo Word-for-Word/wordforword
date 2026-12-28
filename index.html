@@ -150,7 +150,7 @@
       img.src = `assets/images/Asterisk ${n}.png`;
     }
   </script>
-  <link rel="stylesheet" href="/css/style.css?v=485" />
+  <link rel="stylesheet" href="/css/style.css?v=487" />
   <!-- PostHog analytics -->
   <script>
     !(function (t, e) {
@@ -555,8 +555,8 @@
            directly from word 2's own (corrected) delay + its 800ms
            transition duration + a 130ms settle buffer, so retiming word
            2 alone is enough — see that function's own comment. -->
-      <div class="hero__wordmark-for-wrap" aria-hidden="true">
-        <img class="hero__wordmark-for hero__title-exit intro-reveal intro-reveal--slide-slow" style="--intro-delay: 3690ms;" src="/assets/images/Homepage hero title.png" alt="" />
+      <div class="hero__wordmark-for-wrap" data-script-dx="0.168" aria-hidden="true">
+        <span class="hero__wordmark-for"><span class="hero__wordmark-script-halo hero__title-exit hero__title-exit--lettered intro-reveal intro-reveal--slide-slow" style="--intro-delay: 3690ms;"><span class="hero__title-letter" style="--letter-delay: 0ms">f</span><span class="hero__title-letter" style="--letter-delay: 60ms">o</span><span class="hero__title-letter" style="--letter-delay: 120ms">r</span></span><span class="hero__title-exit hero__title-exit--lettered intro-reveal intro-reveal--slide-slow" style="--intro-delay: 3690ms;"><span class="hero__title-letter" style="--letter-delay: 0ms">f</span><span class="hero__title-letter" style="--letter-delay: 60ms">o</span><span class="hero__title-letter" style="--letter-delay: 120ms">r</span></span></span>
       </div>
       <!-- Two elements so two rotations can compose: the WRAP does a
            one-shot decelerating "extra" spin (large -> 0deg) plus the
@@ -1702,6 +1702,6 @@
        stylesheet above either, so DOMContentLoaded (and this file's own
        intro reveal) can fire promptly regardless of how slow either of
        those is. -->
-  <script src="/js/main.js?v=306" defer></script>
+  <script src="/js/main.js?v=307" defer></script>
 </body>
 </html>

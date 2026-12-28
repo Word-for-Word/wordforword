@@ -83,3 +83,8 @@ Credits on the site are public, so they must be exact.
   that overflows (even with `overflow-x: clip` on `html`), and visitors can then drag the page sideways. This includes
   spinning or masked decorations whose hidden corners extend past the edge: clip them with `overflow: clip` on their
   own box.
+- **Hero title cursive words are live text, not images.** "for", "Us", "Our" and "Get" use Dynalight (free, Open Font
+  License) so they come in letter by letter. Their size and spot are ratios of the serif word's size taken from her Figma
+  frames (`data-script-dx` / `data-script-top` on `.hero__wordmark-for-wrap`, placed by `positionHeroWordmarkFor()`).
+  To move one, change those numbers, not a fixed px nudge. The cream outline is a separate copy of the letters behind
+  the red ones; keep both copies' letters and delays identical.
