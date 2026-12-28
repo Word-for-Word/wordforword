@@ -23,10 +23,15 @@ on:
   schedule:
     # Instagram has no webhook for "new post" on this API -- polling is
     # the only real option (see fetch_instagram.py's own docstring).
-    # Every 30 minutes is a reasonable "close enough to instant" without
-    # hammering Instagram's API or triggering a full site rebuild more
-    # often than that.
-    - cron: "*/30 * * * *"
+    # Once a day, at 9:17am New York winter time (14:17 UTC). The club
+    # posts a few times a month, so a new post showing up on the site
+    # within a day is plenty -- and to show one right away, press
+    # "Run workflow" on this workflow's page in the Actions tab.
+    # (Was every 30 minutes. GitHub silently skipped ~90% of those runs
+    # anyway -- schedules on :00/:30 are its busiest slots -- and since
+    # Oct 7 every run that did start failed, ~3-4 failure emails a day.
+    # The odd :17 minute makes GitHub far less likely to skip it.)
+    - cron: "17 14 * * *"
   workflow_dispatch:
 
 permissions:
@@ -39,6 +44,9 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
+    # A normal run takes well under a minute; never let a stuck one sit
+    # around for GitHub's 6-hour default.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
