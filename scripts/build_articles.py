@@ -305,6 +305,9 @@ def build_article(md_path, css_version, js_version, base_url):
         "DESIGNER": html.escape(fields["designer"]),
         "DATE_SUFFIX": date_suffix,
         "ILLUSTRATION_SRC": "/" + fields["illustration"],
+        # The article art is at most 700px wide on desktop (900px column
+        # minus padding) and full width minus 48px on phones.
+        "ILLUSTRATION_SRCSET": phone_srcset_attrs(fields["illustration"], "(max-width: 720px) calc(100vw - 48px), 700px"),
         "ILLUSTRATION_ALT": html.escape(fields.get("illustration_alt", fields["title"])),
         "ILLUSTRATION_CAPTION_BLOCK": illustration_caption_block,
         "BODY_HTML": render_body_html(body),
@@ -346,6 +349,59 @@ def build_article(md_path, css_version, js_version, base_url):
     }
 
 
+
+def image_pixel_width(path):
+    """Pixel width of a JPEG/PNG/WebP file, read from its header (standard
+    library only, like the rest of this script). None if unreadable."""
+    try:
+        data = Path(path).read_bytes()[:256 * 1024]
+    except OSError:
+        return None
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return int.from_bytes(data[16:20], "big")
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        chunk = data[12:16]
+        if chunk == b"VP8X":
+            return int.from_bytes(data[24:27], "little") + 1
+        if chunk == b"VP8L":
+            return (int.from_bytes(data[21:23], "little") & 0x3FFF) + 1
+        if chunk == b"VP8 ":
+            return int.from_bytes(data[26:28], "little") & 0x3FFF
+        return None
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker = data[i + 1]
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                return int.from_bytes(data[i + 7:i + 9], "big")
+            i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+    return None
+
+
+def phone_srcset_attrs(rel_path, sizes):
+    """srcset/sizes attributes that let the browser pick the ~1200px
+    <name>-phone.webp copy sitting next to an image (when one exists)
+    instead of always downloading the full-size original. Returns "" when
+    there's no copy (e.g. a brand-new upload from /admin), which leaves a
+    plain src exactly as before. The browser still picks the original
+    whenever the slot needs more than 1200 real pixels (big retina
+    screens), so nothing gets softer."""
+    rel = Path(rel_path)
+    phone_rel = str(rel.with_name(rel.stem + "-phone.webp"))
+    if not (ROOT / phone_rel).exists():
+        return ""
+    full_w = image_pixel_width(ROOT / rel) or 2800
+    phone_w = image_pixel_width(ROOT / phone_rel) or 1200
+    if full_w <= phone_w:
+        return ""
+    phone_src = "/" + html.escape(phone_rel, quote=True)
+    full_src = "/" + html.escape(str(rel), quote=True)
+    return f' srcset="{phone_src} {phone_w}w, {full_src} {full_w}w" sizes="{sizes}"'
+
+
 def build_article_teaser_cards(articles):
     """Shared by build_category_page (one category) and build_publications_page's
     "Articles" section (every category at once) — same card markup either
@@ -356,7 +412,7 @@ def build_article_teaser_cards(articles):
         cards.append(
             "        <a class=\"article-teaser\" href=\"/articles/{slug}.html\">\n"
             "          <div class=\"article-teaser__cover\">\n"
-            "            <img src=\"/{illustration}\" alt=\"{alt}\" />\n"
+            "            <img src=\"/{illustration}\"{srcset} alt=\"{alt}\" loading=\"lazy\" decoding=\"async\" />\n"
             "          </div>\n"
             "          <p class=\"article-teaser__title\">{title}</p>\n"
             "          <p class=\"article-teaser__summary\">{summary}</p>\n"
@@ -364,6 +420,13 @@ def build_article_teaser_cards(articles):
             "        </a>".format(
                 slug=art["slug"],
                 illustration=html.escape(art["illustration"], quote=True),
+                # Tiles are 3 across (2 on phones) and crop the art to 4:3
+                # (object-fit: cover), so a wide illustration needs ~1.4x
+                # the tile's width in pixels; these sizes include that.
+                srcset=phone_srcset_attrs(
+                    art["illustration"],
+                    "(max-width: 720px) calc((100vw - 64px) * 0.7), calc((100vw - 264px) * 0.47)",
+                ),
                 alt=html.escape(art["illustration_alt"], quote=True),
                 title=html.escape(art["title"]),
                 summary=html.escape(art["summary"]),
