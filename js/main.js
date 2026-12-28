@@ -885,6 +885,7 @@ function initEditionLightbox() {
       if (token !== renderToken) return;
       if (err && err.name === "RenderingCancelledException") return;
       currentRenderTask = null;
+      docNeedsReopen = true;
       currentPage = lastShownPage;
       updatePageUi(lastShownPage, doc.numPages);
       pageCountEl.textContent = "Couldn't load that page. Check your connection and try again.";
@@ -938,6 +939,30 @@ function initEditionLightbox() {
       .catch(() => seen.delete(pageNum)); // a dropped connection: try again on the next turn
   }
 
+  function openPdf(url) {
+    return loadPdfJs().then((pdfjsLib) =>
+      // Fetch only the pieces of the PDF the page being shown needs
+      // (HTTP range requests, which GitHub Pages supports), instead of
+      // pdf.js's default of streaming the WHOLE file in the background.
+      // The edition PDFs are 22-66 MB. Measured 2026-12-26: opening
+      // Volume 1 downloaded all 66 MB; now about 3 MB for page 1, plus
+      // roughly 0.5-1.3 MB per page actually read. prefetchPage() below
+      // keeps page turns quick by loading the next page early. Default
+      // 64 KB chunks measured fastest on slow phone connections
+      // (256 KB and 1 MB chunks were slower).
+      pdfjsLib.getDocument({
+        url,
+        disableStream: true,
+        disableAutoFetch: true,
+      }).promise
+    );
+  }
+
+  // Set when a page couldn't download (dropped connection). pdf.js keeps
+  // that failure cached inside the open document, so the next page turn
+  // reopens the edition (a few small requests) instead of failing forever.
+  let docNeedsReopen = false;
+
   function goToPage(pageNum) {
     if (!currentDoc) return;
     const clamped = Math.min(Math.max(pageNum, 1), currentDoc.numPages);
@@ -948,6 +973,24 @@ function initEditionLightbox() {
     setZoomed(false);
     currentPage = clamped;
     updatePageUi(clamped, currentDoc.numPages);
+    if (docNeedsReopen) {
+      const stale = currentDoc;
+      openPdf(currentDocUrl).then(
+        (doc) => {
+          if (currentDoc !== stale) return; // closed/switched meanwhile
+          docNeedsReopen = false;
+          currentDoc = doc;
+          stale.destroy();
+          renderPage(currentPage);
+        },
+        () => {
+          if (currentDoc !== stale) return;
+          currentPage = lastShownPage;
+          pageCountEl.textContent = "Couldn't load that page. Check your connection and try again.";
+        }
+      );
+      return;
+    }
     renderPage(clamped);
   }
 
@@ -978,7 +1021,7 @@ function initEditionLightbox() {
       });
     });
 
-    if (currentDocUrl === url && currentDoc) {
+    if (currentDocUrl === url && currentDoc && !docNeedsReopen) {
       currentPage = 1;
       lastShownPage = 1;
       updatePageUi(1, currentDoc.numPages);
@@ -994,24 +1037,10 @@ function initEditionLightbox() {
     pageCountEl.textContent = "";
     prevBtn.disabled = true;
     nextBtn.disabled = true;
-    loadPdfJs()
-      .then((pdfjsLib) =>
-        // Fetch only the pieces of the PDF the page being shown needs
-        // (HTTP range requests, which GitHub Pages supports), instead of
-        // pdf.js's default of streaming the WHOLE file in the background.
-        // The edition PDFs are 22-66 MB. Measured 2026-12-26: opening
-        // Volume 1 downloaded all 66 MB; now about 3 MB for page 1, plus
-        // roughly 0.5-1.3 MB per page actually read. prefetchPage() below
-        // keeps page turns quick by loading the next page early. Default
-        // 64 KB chunks measured fastest on slow phone connections
-        // (256 KB and 1 MB chunks were slower).
-        pdfjsLib.getDocument({
-          url,
-          disableStream: true,
-          disableAutoFetch: true,
-        }).promise
-      )
+    openPdf(url)
       .then((doc) => {
+        if (currentDoc) currentDoc.destroy();
+        docNeedsReopen = false;
         currentDoc = doc;
         currentDocUrl = url;
         currentPage = 1;
