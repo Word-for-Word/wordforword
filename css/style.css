@@ -5021,10 +5021,19 @@ a.diamond-cta {
   letter-spacing: normal;
 }
 .marquee-banner__word--script {
-  font-family: "Kapakana", cursive;
-  /* 1.55x the track's own size (Kapakana still reading a bit thin/small
-     next to the other 2 faces at equal size otherwise). */
-  font-size: calc(var(--marquee-text-size) * 1.55);
+  /* 2026-12-28: Dynalight, the same cursive as the hero titles, so the
+     identity has one script face (was Kapakana at 1.55x). 1.23x keeps
+     the capitals exactly as tall as Kapakana's were at 1.55x (measured:
+     Dynalight's caps are 70% of its size, Kapakana's 55.6%). */
+  font-family: "Dynalight", cursive;
+  font-size: calc(var(--marquee-text-size) * 1.23);
+  /* Dynalight's own line box is shorter, which shrank the banners
+     (89 -> 76px desktop, 38 -> 32px phone). These keep the banners
+     exactly as tall as they were with Kapakana (measured). */
+  line-height: 1.77;
+}
+@media (max-width: 720px) {
+  .marquee-banner__word--script { line-height: 1.45; }
 }
 /* Wraps just the "G" (Get) and "I" (Involved) in the script-face cycle —
    letter-spacing trails the character it's set on, so putting -0.03em on

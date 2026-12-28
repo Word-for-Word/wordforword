@@ -44,7 +44,7 @@ To save height, reduce top/bottom first. Shrinking the sides makes lines wrap mo
 |---|---|
 | Display / titles | Instrument Serif (`--font-display`) |
 | Body | Newsreader (`--font-body`) |
-| Script accents | Kapakana |
+| Script accents | Dynalight (hero title words, scrolling banners). Kapakana remains only on the homepage "Designer" role tile |
 
 Use the color and font variables rather than typing new hex codes or font names.
 
