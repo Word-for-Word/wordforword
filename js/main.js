@@ -86,7 +86,13 @@ const HAS_ELABORATE_SPLASH = !!document.querySelector(".intro-splash");
 // it. Applies equally to any OTHER page with its own hero content (see
 // HAS_ELABORATE_SPLASH above) — same reasoning, no elaborate splash
 // there either.
-const SKIP_INTRO_SPLASH_OFFSET_MS = !HAS_ELABORATE_SPLASH || SKIP_INTRO_SPLASH ? 1800 : 0;
+// html.page-flash-pre = this arrival's colour screen already faded in on
+// the page we came from (see initNavPageFlash), so its 450ms fade is
+// skipped here and everything after it runs 450ms sooner.
+const PAGE_FLASH_PRE = document.documentElement.classList.contains("page-flash-pre");
+const PAGE_FLASH_PRE_MS = PAGE_FLASH_PRE ? 450 : 0;
+try { sessionStorage.removeItem("wfw-page-flash-pre"); } catch (e) {}
+const SKIP_INTRO_SPLASH_OFFSET_MS = !HAS_ELABORATE_SPLASH || SKIP_INTRO_SPLASH ? 1800 - PAGE_FLASH_PRE_MS : 0;
 
 // Always land at the top on a refresh/reload — without this, the browser's
 // own scroll-restoration silently re-applies whatever scroll position was
@@ -534,7 +540,7 @@ function initHeaderReady() {
   // instead means this stays correct if that delay ever changes, rather
   // than needing a second hardcoded number kept in sync with it by hand.
   const introDelay = hasIntroReveal ? parseFloat(header.style.getPropertyValue("--intro-delay")) || 0 : 0;
-  const pageFlashEnd = hasPageFlash ? 2250 : 0; // 1.8s delay + 0.45s duration, see page-flash-header-drop
+  const pageFlashEnd = hasPageFlash ? 2250 - PAGE_FLASH_PRE_MS : 0; // 1.8s delay + 0.45s duration, see page-flash-header-drop
   const SAFETY_BUFFER_MS = 500;
   setTimeout(markReady, Math.max(introDelay + 450, pageFlashEnd) + SAFETY_BUFFER_MS);
 }
@@ -1837,13 +1843,54 @@ function initLogoSecretEntry() {
 // intro splash entirely (see html.skip-intro-splash in style.css)
 // rather than playing both.
 const NAV_PAGE_FLASH_SCREENS = ["01", "02", "03", "04"];
+// No white flash between pages (2026-12-29): the plain cream cover the
+// arriving page shows while its colour screen fades in read as a white
+// flash. Instead, on the click, the colour fades in over the page being
+// LEFT, then the browser moves on; the new page opens already in that
+// colour (html.page-flash-pre) and carries on from there. Same total
+// timing as before. Set by the per-link handlers below; read by the
+// document-level click handler, which runs after them (and after the
+// publications in-page swap, which it leaves alone).
+let pendingPageFlash = null;
+const PAGE_FLASH_OUT_MS = 450;
+function initPageFlashOut() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  document.addEventListener("click", (e) => {
+    const pending = pendingPageFlash;
+    pendingPageFlash = null;
+    if (!pending || e.defaultPrevented) return;
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const link = pending.link;
+    if (!link.contains(e.target) || (link.target && link.target !== "_self")) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin) return;
+    e.preventDefault();
+    sessionStorage.setItem("wfw-page-flash-pre", "1");
+    const cover = document.createElement("div");
+    cover.className = `page-flash-out page-flash--${pending.screen}`;
+    cover.setAttribute("aria-hidden", "true");
+    document.body.appendChild(cover);
+    cover.getBoundingClientRect(); // start from transparent
+    cover.classList.add("is-on");
+    setTimeout(() => location.assign(url.href), PAGE_FLASH_OUT_MS);
+  });
+  // Coming BACK to this page (browser back button restores it as it was
+  // left): take the colour cover off again.
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    document.querySelectorAll(".page-flash-out").forEach((el) => el.remove());
+    sessionStorage.removeItem("wfw-page-flash-pre");
+  });
+}
 function initNavPageFlash() {
+  initPageFlashOut();
   const topLevelLinks = document.querySelectorAll(".nav__links > li > a");
   topLevelLinks.forEach((link, i) => {
     const screen = NAV_PAGE_FLASH_SCREENS[i];
     if (!screen) return;
     link.addEventListener("click", () => {
       sessionStorage.setItem("wfw-page-flash", screen);
+      pendingPageFlash = { link, screen };
     });
   });
 
@@ -1852,6 +1899,7 @@ function initNavPageFlash() {
   categoryLinks.forEach((link) => {
     link.addEventListener("click", () => {
       sessionStorage.setItem("wfw-page-flash", "02");
+      pendingPageFlash = { link, screen: "02" };
     });
   });
 
@@ -1891,6 +1939,7 @@ function initNavPageFlash() {
     if (!screen) return;
     link.addEventListener("click", () => {
       sessionStorage.setItem("wfw-page-flash", screen);
+      pendingPageFlash = { link, screen };
     });
   });
 }

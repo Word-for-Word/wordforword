@@ -100,7 +100,7 @@
     } catch (e) {}
     if (sessionStorage.getItem("wfw-page-flash") === "01") {
       sessionStorage.removeItem("wfw-page-flash");
-      document.documentElement.classList.add("skip-intro-splash", "show-page-flash");
+      document.documentElement.classList.add("skip-intro-splash", "show-page-flash"); if (sessionStorage.getItem("wfw-page-flash-pre") === "1") document.documentElement.classList.add("page-flash-pre");
     } else if (wfwDevAutoSkip) {
       sessionStorage.setItem("wfw-dev-skip-intro", "1");
       document.documentElement.classList.add("skip-intro-splash");
@@ -150,7 +150,7 @@
       img.src = `assets/images/Asterisk ${n}.png`;
     }
   </script>
-  <link rel="stylesheet" href="/css/style.css?v=493" />
+  <link rel="stylesheet" href="/css/style.css?v=494" />
   <!-- PostHog analytics -->
   <script>
     !(function (t, e) {
@@ -1702,6 +1702,6 @@
        stylesheet above either, so DOMContentLoaded (and this file's own
        intro reveal) can fire promptly regardless of how slow either of
        those is. -->
-  <script src="/js/main.js?v=312" defer></script>
+  <script src="/js/main.js?v=313" defer></script>
 </body>
 </html>

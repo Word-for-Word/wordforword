@@ -101,7 +101,7 @@
   <script>
     if (sessionStorage.getItem("wfw-page-flash") === "02") {
       sessionStorage.removeItem("wfw-page-flash");
-      document.documentElement.classList.add("show-page-flash");
+      document.documentElement.classList.add("show-page-flash"); if (sessionStorage.getItem("wfw-page-flash-pre") === "1") document.documentElement.classList.add("page-flash-pre");
     }
   </script>
   <div class="page-flash" aria-hidden="true">

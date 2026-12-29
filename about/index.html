@@ -20,7 +20,7 @@
        the browser tab to the animated red asterisk for real visitors. -->
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/favicon-logo-192.png" />
-  <link rel="stylesheet" href="/css/style.css?v=493" />
+  <link rel="stylesheet" href="/css/style.css?v=494" />
   <!-- PostHog analytics -->
   <script>
     !(function (t, e) {
@@ -100,7 +100,7 @@
   <script>
     if (sessionStorage.getItem("wfw-page-flash") === "03") {
       sessionStorage.removeItem("wfw-page-flash");
-      document.documentElement.classList.add("show-page-flash");
+      document.documentElement.classList.add("show-page-flash"); if (sessionStorage.getItem("wfw-page-flash-pre") === "1") document.documentElement.classList.add("page-flash-pre");
     }
   </script>
   <div class="page-flash" aria-hidden="true">
@@ -563,6 +563,6 @@
   </footer>
 
     <script src="https://unpkg.com/lenis@1.3.26/dist/lenis.min.js" async onload="window.dispatchEvent(new Event('lenisready'))"></script>
-    <script src="/js/main.js?v=312" defer></script>
+    <script src="/js/main.js?v=313" defer></script>
 </body>
 </html>

@@ -889,6 +889,32 @@ html.show-page-flash.page-flash-ready .page-flash__caption {
 .page-flash__caption--03 { color: var(--color-dark); }
 .page-flash__caption--04 { color: var(--color-grey); }
 
+/* No white flash (initPageFlashOut in main.js): the destination's colour
+   fades in over the page being LEFT (.page-flash-out, a plain screen in
+   the page-flash--0N colour), so the new page opens with its colour
+   screen already fully shown (html.page-flash-pre): no fade from cream,
+   and the hold/slide/header drop each start 450ms sooner, keeping the
+   same total timing. */
+.page-flash-out {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease-in-out;
+}
+.page-flash-out.is-on { opacity: 1; }
+html.show-page-flash.page-flash-pre .page-flash__color {
+  opacity: 1;
+  animation: none;
+}
+html.show-page-flash.page-flash-ready.page-flash-pre .page-flash {
+  animation-delay: 450ms;
+}
+html.show-page-flash.page-flash-ready.page-flash-pre .site-header {
+  animation-delay: 1.35s;
+}
+
 /* Nav bar: same fade+drop-in treatment as the homepage's own
    .intro-reveal--drop (16px translateY, 0.45s ease-out), timed to start
    the instant .page-flash above finishes sliding away (1.8s) rather
