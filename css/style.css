@@ -9895,42 +9895,26 @@ html.footer-underlay .site-footer {
   clip-path: inset(100% 0 0 0); /* page fully down: footer hidden */
 }
 /* While the page is lifting (html.footer-lifting, --footer-reveal > 0):
-   the page's bottom edge gets rounded corners like the footer's own
-   (15px, inset by the page margin), with the footer showing through the
-   carved-out corners. Two matching masks:
-   - the footer shows below the edge, plus in two 15px corner notches
-     just above it, minus a 15px disc (the page's rounded corner);
-   - the frame (the page's edge) loses exactly those notches, keeping the
-     disc, so its cream band ends in a rounded corner.
-   --footer-cover = how much of the footer is still under the page. The
-   bottom corner patches/specks (cream fillers for normal scrolling)
+   the uncovered part of the footer gets rounded TOP corners (15px, the
+   footer's own radius), as if the page's bottom edge were carved into
+   that shape. The footer is masked to a rounded-top rectangle starting
+   at --footer-cover (how much of it is still under the page); the two
+   cut-away corner fillets show the cream page beneath. At full reveal
+   (--footer-cover 0) the fillets line up with the footer's own corners.
+   The bottom corner patches/specks (cream fillers for normal scrolling)
    would sit on the footer here, so they're hidden. */
 html.footer-underlay.footer-lifting .site-footer {
   clip-path: none;
   -webkit-mask:
-    linear-gradient(#000, #000) 0 100% / 100% calc(100% - var(--footer-cover, 0px)) no-repeat,
-    radial-gradient(circle at 100% 0, transparent 15px, #000 15.5px) 0 calc(var(--footer-cover, 0px) - 15px) / 15px 15px no-repeat,
-    radial-gradient(circle at 0 0, transparent 15px, #000 15.5px) 100% calc(var(--footer-cover, 0px) - 15px) / 15px 15px no-repeat;
+    linear-gradient(#000, #000) 0 100% / 100% calc(100% - var(--footer-cover, 0px) - 15px) no-repeat,
+    linear-gradient(#000, #000) 15px var(--footer-cover, 0px) / calc(100% - 30px) 15px no-repeat,
+    radial-gradient(circle at 100% 100%, #000 15px, transparent 15.5px) 0 var(--footer-cover, 0px) / 15px 15px no-repeat,
+    radial-gradient(circle at 0 100%, #000 15px, transparent 15.5px) 100% var(--footer-cover, 0px) / 15px 15px no-repeat;
   mask:
-    linear-gradient(#000, #000) 0 100% / 100% calc(100% - var(--footer-cover, 0px)) no-repeat,
-    radial-gradient(circle at 100% 0, transparent 15px, #000 15.5px) 0 calc(var(--footer-cover, 0px) - 15px) / 15px 15px no-repeat,
-    radial-gradient(circle at 0 0, transparent 15px, #000 15.5px) 100% calc(var(--footer-cover, 0px) - 15px) / 15px 15px no-repeat;
-}
-html.footer-underlay.footer-lifting .viewport-frame {
-  -webkit-mask:
-    linear-gradient(#000, #000) 0 0 / 100% calc(100% - 15px) no-repeat,
-    linear-gradient(#000, #000) calc(var(--page-margin) + 15px) 100% / calc(100% - 2 * var(--page-margin) - 30px) 15px no-repeat,
-    linear-gradient(#000, #000) 0 100% / var(--page-margin) 15px no-repeat,
-    linear-gradient(#000, #000) 100% 100% / var(--page-margin) 15px no-repeat,
-    radial-gradient(circle at 100% 0, #000 15px, transparent 15.5px) var(--page-margin) 100% / 15px 15px no-repeat,
-    radial-gradient(circle at 0 0, #000 15px, transparent 15.5px) calc(100% - var(--page-margin)) 100% / 15px 15px no-repeat;
-  mask:
-    linear-gradient(#000, #000) 0 0 / 100% calc(100% - 15px) no-repeat,
-    linear-gradient(#000, #000) calc(var(--page-margin) + 15px) 100% / calc(100% - 2 * var(--page-margin) - 30px) 15px no-repeat,
-    linear-gradient(#000, #000) 0 100% / var(--page-margin) 15px no-repeat,
-    linear-gradient(#000, #000) 100% 100% / var(--page-margin) 15px no-repeat,
-    radial-gradient(circle at 100% 0, #000 15px, transparent 15.5px) var(--page-margin) 100% / 15px 15px no-repeat,
-    radial-gradient(circle at 0 0, #000 15px, transparent 15.5px) calc(100% - var(--page-margin)) 100% / 15px 15px no-repeat;
+    linear-gradient(#000, #000) 0 100% / 100% calc(100% - var(--footer-cover, 0px) - 15px) no-repeat,
+    linear-gradient(#000, #000) 15px var(--footer-cover, 0px) / calc(100% - 30px) 15px no-repeat,
+    radial-gradient(circle at 100% 100%, #000 15px, transparent 15.5px) 0 var(--footer-cover, 0px) / 15px 15px no-repeat,
+    radial-gradient(circle at 0 100%, #000 15px, transparent 15.5px) 100% var(--footer-cover, 0px) / 15px 15px no-repeat;
 }
 html.footer-underlay.footer-lifting .viewport-frame-patch--bottom-left,
 html.footer-underlay.footer-lifting .viewport-frame-patch--bottom-right,
