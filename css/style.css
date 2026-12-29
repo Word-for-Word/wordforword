@@ -3258,7 +3258,10 @@ main {
    locked to the old body-text size even after .square__role above was
    bumped to --marquee-text-size. This keeps the same 1.65x ratio but
    chained off the value that's actually meant to scale it. */
-.square__role--script { font-family: "Kapakana", cursive; font-size: calc(var(--marquee-text-size) * 1.65); }
+/* 2026-12-28: Dynalight now (one cursive across the identity). 1.31x
+   keeps the capitals exactly as tall as Kapakana's at 1.65x (Dynalight's
+   caps are 70% of its size, Kapakana's 55.6%). */
+.square__role--script { font-family: "Dynalight", cursive; font-size: calc(var(--marquee-text-size) * 1.31); }
 /* Section 2's asterisks specifically (the trailing one in each role
    name, and the leading one in its hover-revealed description) —
    Instrument Serif, per explicit request. Deliberately scoped to just
