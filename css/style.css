@@ -3098,6 +3098,22 @@ main {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
+/* Footer diamond fade-in (initFooterDiamondFade in main.js): one cover
+   per diamond cell, in the tile's --checker-a, so the tile starts plain.
+   Each fades out after its own random --cover-delay once the footer is
+   in view. 1px oversize so neighbouring covers leave no hairline seams. */
+.square__checker-cover {
+  position: absolute;
+  width: calc(100% / 7 + 1px);
+  height: calc(100% / 7 + 1px);
+  margin: -0.5px 0 0 -0.5px;
+  background: var(--checker-a);
+  pointer-events: none;
+  transition: opacity 0.45s ease var(--cover-delay, 0ms);
+}
+.site-footer.diamonds-in .square__checker-cover { opacity: 0; }
+.site-footer.diamonds-resetting .square__checker-cover { transition: none; }
+
 /* All text inside a square card — label/script/body/role/footnote —
    uses Newsreader at one consistent size (--text-body). Hierarchy within a
    card comes from weight/style/color now, not size. Doesn't apply to

@@ -208,6 +208,8 @@ document.addEventListener("DOMContentLoaded", () => {
     initMarqueeCentering();
     initCustomCursor();
     initDecorativeBoil();
+    // After the boil, so its covers sit on top of the wobbling diamonds too.
+    initFooterDiamondFade();
     initRoleTapReveal();
     initFeaturedCarousel();
     initCarouselReveal();
@@ -371,6 +373,60 @@ function initFooterUnderlay() {
   window.addEventListener("resize", layout);
   if (window.ResizeObserver) new ResizeObserver(layout).observe(document.body);
   document.fonts.ready.then(layout);
+}
+
+// Footer checker diamonds fade in one by one, in random order, each time
+// the footer is scrolled into view (per request 2026-12-29). The
+// diamonds are one repeating mask (see .square--checker), so each one
+// gets a cover: a plain --checker-a square over its cell, faded away
+// after its own random delay. Covers come back (instantly, unseen) once
+// the footer is fully hidden again, so the next visit replays it.
+function initFooterDiamondFade() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const footer = document.querySelector(".site-footer");
+  if (!footer) return;
+  const tiles = [...footer.querySelectorAll(".square--checker")];
+  if (!tiles.length) return;
+  const GRID = 7; // matches the mask's 7x7 grid
+  const SPREAD_MS = 1100; // last diamond starts by this
+  const covers = [];
+  tiles.forEach((tile) => {
+    for (let i = 0; i < GRID * GRID; i++) {
+      const cover = document.createElement("span");
+      cover.className = "square__checker-cover";
+      cover.style.left = `calc(100% / ${GRID} * ${i % GRID})`;
+      cover.style.top = `calc(100% / ${GRID} * ${Math.floor(i / GRID)})`;
+      tile.appendChild(cover);
+      covers.push(cover);
+    }
+  });
+  const shuffle = () =>
+    covers.forEach((c) => c.style.setProperty("--cover-delay", `${Math.round(Math.random() * SPREAD_MS)}ms`));
+  shuffle();
+  const root = document.documentElement;
+  let shown = false;
+  const check = () => {
+    // How much of the footer is on screen: the lifted strip in underlay
+    // mode (footer is fixed), otherwise its normal place in the page.
+    const h = footer.offsetHeight || 1;
+    const visible = root.classList.contains("footer-underlay")
+      ? parseFloat(root.style.getPropertyValue("--footer-reveal")) || 0
+      : window.innerHeight - footer.getBoundingClientRect().top;
+    if (!shown && visible > h * 0.35) {
+      shown = true;
+      footer.classList.add("diamonds-in");
+    } else if (shown && visible <= 0) {
+      shown = false;
+      footer.classList.add("diamonds-resetting");
+      footer.classList.remove("diamonds-in");
+      shuffle();
+      void footer.offsetHeight; // apply the instant reset before re-enabling the fade
+      footer.classList.remove("diamonds-resetting");
+    }
+  };
+  window.addEventListener("scroll", check, { passive: true });
+  window.addEventListener("resize", check);
+  check();
 }
 
 function initViewportFrameSync() {
