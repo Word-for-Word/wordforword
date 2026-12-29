@@ -100,6 +100,31 @@ if ("scrollRestoration" in history) {
 }
 window.scrollTo(0, 0);
 
+// Faster page-to-page clicks (2026-12-29): when the cursor rests on a
+// link to another page of this site (~0.2s), the browser fetches that
+// page's HTML ahead of time (Chrome/Edge "speculation rules"; other
+// browsers ignore it and load as before). Fetch only, NOT prerender: a
+// prerendered page would run its start-up code before the click and
+// miss the "just clicked a nav link" flag the arrival flash reads.
+// Files (PDFs, images) are left out.
+(function addHoverPrefetch() {
+  if (!(HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules"))) return;
+  const files = ["pdf", "png", "jpg", "jpeg", "webp", "gif", "svg", "zip", "mp4"];
+  const rules = document.createElement("script");
+  rules.type = "speculationrules";
+  rules.textContent = JSON.stringify({
+    prefetch: [{
+      where: { and: [
+        { href_matches: "/*" },
+        { not: { or: files.map((ext) => ({ href_matches: `/*.${ext}` })) } },
+        { not: { selector_matches: "[target=_blank], [download]" } },
+      ] },
+      eagerness: "moderate",
+    }],
+  });
+  document.head.appendChild(rules);
+})();
+
 document.addEventListener("DOMContentLoaded", () => {
   window.scrollTo(0, 0);
   initViewportFrameSync();
