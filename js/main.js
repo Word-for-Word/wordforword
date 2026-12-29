@@ -330,6 +330,8 @@ function initFooterUnderlay() {
     if (!on) return;
     const reveal = Math.max(0, Math.min(space, window.scrollY + window.innerHeight - edge));
     root.style.setProperty("--footer-reveal", `${reveal.toFixed(1)}px`);
+    root.style.setProperty("--footer-cover", `${(space - reveal).toFixed(1)}px`);
+    root.classList.toggle("footer-lifting", reveal > 0);
   };
 
   const layout = () => {
@@ -352,7 +354,9 @@ function initFooterUnderlay() {
         footer.querySelectorAll(".square").forEach((el) => el.classList.add("is-visible"));
       } else {
         root.style.removeProperty("--footer-reveal");
+        root.style.removeProperty("--footer-cover");
         root.style.removeProperty("--footer-h");
+        root.classList.remove("footer-lifting");
       }
     }
     if (!on) return;

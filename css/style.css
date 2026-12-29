@@ -9892,7 +9892,50 @@ html.footer-underlay .site-footer {
   right: var(--page-margin);
   bottom: var(--page-margin);
   z-index: 80; /* under the frame (89/90) and nav, over the page */
-  clip-path: inset(max(0px, calc(var(--footer-h, 50vw) + var(--page-margin) - var(--footer-reveal, 0px))) 0 0 0);
+  clip-path: inset(100% 0 0 0); /* page fully down: footer hidden */
+}
+/* While the page is lifting (html.footer-lifting, --footer-reveal > 0):
+   the page's bottom edge gets rounded corners like the footer's own
+   (15px, inset by the page margin), with the footer showing through the
+   carved-out corners. Two matching masks:
+   - the footer shows below the edge, plus in two 15px corner notches
+     just above it, minus a 15px disc (the page's rounded corner);
+   - the frame (the page's edge) loses exactly those notches, keeping the
+     disc, so its cream band ends in a rounded corner.
+   --footer-cover = how much of the footer is still under the page. The
+   bottom corner patches/specks (cream fillers for normal scrolling)
+   would sit on the footer here, so they're hidden. */
+html.footer-underlay.footer-lifting .site-footer {
+  clip-path: none;
+  -webkit-mask:
+    linear-gradient(#000, #000) 0 100% / 100% calc(100% - var(--footer-cover, 0px)) no-repeat,
+    radial-gradient(circle at 100% 0, transparent 15px, #000 15.5px) 0 calc(var(--footer-cover, 0px) - 15px) / 15px 15px no-repeat,
+    radial-gradient(circle at 0 0, transparent 15px, #000 15.5px) 100% calc(var(--footer-cover, 0px) - 15px) / 15px 15px no-repeat;
+  mask:
+    linear-gradient(#000, #000) 0 100% / 100% calc(100% - var(--footer-cover, 0px)) no-repeat,
+    radial-gradient(circle at 100% 0, transparent 15px, #000 15.5px) 0 calc(var(--footer-cover, 0px) - 15px) / 15px 15px no-repeat,
+    radial-gradient(circle at 0 0, transparent 15px, #000 15.5px) 100% calc(var(--footer-cover, 0px) - 15px) / 15px 15px no-repeat;
+}
+html.footer-underlay.footer-lifting .viewport-frame {
+  -webkit-mask:
+    linear-gradient(#000, #000) 0 0 / 100% calc(100% - 15px) no-repeat,
+    linear-gradient(#000, #000) calc(var(--page-margin) + 15px) 100% / calc(100% - 2 * var(--page-margin) - 30px) 15px no-repeat,
+    linear-gradient(#000, #000) 0 100% / var(--page-margin) 15px no-repeat,
+    linear-gradient(#000, #000) 100% 100% / var(--page-margin) 15px no-repeat,
+    radial-gradient(circle at 100% 0, #000 15px, transparent 15.5px) var(--page-margin) 100% / 15px 15px no-repeat,
+    radial-gradient(circle at 0 0, #000 15px, transparent 15.5px) calc(100% - var(--page-margin)) 100% / 15px 15px no-repeat;
+  mask:
+    linear-gradient(#000, #000) 0 0 / 100% calc(100% - 15px) no-repeat,
+    linear-gradient(#000, #000) calc(var(--page-margin) + 15px) 100% / calc(100% - 2 * var(--page-margin) - 30px) 15px no-repeat,
+    linear-gradient(#000, #000) 0 100% / var(--page-margin) 15px no-repeat,
+    linear-gradient(#000, #000) 100% 100% / var(--page-margin) 15px no-repeat,
+    radial-gradient(circle at 100% 0, #000 15px, transparent 15.5px) var(--page-margin) 100% / 15px 15px no-repeat,
+    radial-gradient(circle at 0 0, #000 15px, transparent 15.5px) calc(100% - var(--page-margin)) 100% / 15px 15px no-repeat;
+}
+html.footer-underlay.footer-lifting .viewport-frame-patch--bottom-left,
+html.footer-underlay.footer-lifting .viewport-frame-patch--bottom-right,
+html.footer-underlay.footer-lifting .viewport-frame-speck {
+  display: none;
 }
 html.footer-underlay .viewport-frame {
   height: calc(var(--real-vh, 100vh) - (var(--nav-height) - 2px) - var(--footer-reveal, 0px));
