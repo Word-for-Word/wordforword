@@ -191,6 +191,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // After the overflow rows, so it measures the text tile's final size.
     initAboutIntroCovers();
     initRevealOnScroll();
+    initFooterUnderlay();
     initSection4CarouselGate();
     initMosaicReveal();
     initQuoteBlockReveal();
@@ -306,6 +307,68 @@ document.addEventListener("DOMContentLoaded", () => {
 // tracks the transition smoothly instead of jumping at the end of it.
 // Falls back to nothing (CSS's own 100vh fallback takes over) on
 // browsers without visualViewport support.
+// 2026-12-28 footer underlay: the footer stays still beneath the page
+// and the page lifts off it like a sheet (see "Footer underlay" in
+// style.css). Desktop only (the cream frame that sells the effect is
+// hidden on phones), and only when the whole footer fits between the nav
+// and the bottom of the window; otherwise the footer stays in the normal
+// flow, as before. --footer-reveal = how far past the page's old footer
+// position the visitor has scrolled (0 = sheet down, footer hidden;
+// footer height + margin = fully revealed); the frame's bottom edge and
+// the footer's clip both read it. Re-measured on resize and whenever the
+// page's height changes (in-place Publications swaps, images loading).
+function initFooterUnderlay() {
+  const root = document.documentElement;
+  const wide = window.matchMedia("(min-width: 721px)");
+  let on = false;
+  let space = 0; // footer height + bottom margin = the revealed strip
+  let edge = 0; // page y where the sheet ends (the footer's old top)
+  const cssPx = (name, fallback) =>
+    parseFloat(getComputedStyle(root).getPropertyValue(name)) || fallback;
+
+  const update = () => {
+    if (!on) return;
+    const reveal = Math.max(0, Math.min(space, window.scrollY + window.innerHeight - edge));
+    root.style.setProperty("--footer-reveal", `${reveal.toFixed(1)}px`);
+  };
+
+  const layout = () => {
+    const footer = document.querySelector(".site-footer");
+    const margin = cssPx("--page-margin", 10);
+    const navHeight = cssPx("--nav-height", 70);
+    // .site-footer is a 4:2 grid spanning the width inside the margins.
+    const footerH = (root.clientWidth - 2 * margin) / 2;
+    // Fits = with the footer fully revealed, the frame (top at the nav's
+    // bottom) still has room for its own top and bottom borders above
+    // the footer: footer + its bottom margin + 2 frame borders.
+    const fits =
+      !!footer && wide.matches && footerH + 3 * margin <= window.innerHeight - (navHeight - 2);
+    if (fits !== on) {
+      on = fits;
+      root.classList.toggle("footer-underlay", on);
+      if (on) {
+        // Already sitting there under the page, so no tile-by-tile
+        // entrance: mark every footer tile visible up front.
+        footer.querySelectorAll(".square").forEach((el) => el.classList.add("is-visible"));
+      } else {
+        root.style.removeProperty("--footer-reveal");
+        root.style.removeProperty("--footer-h");
+      }
+    }
+    if (!on) return;
+    root.style.setProperty("--footer-h", `${footerH}px`);
+    space = footerH + margin;
+    edge = root.scrollHeight - space;
+    update();
+  };
+
+  layout();
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", layout);
+  if (window.ResizeObserver) new ResizeObserver(layout).observe(document.body);
+  document.fonts.ready.then(layout);
+}
+
 function initViewportFrameSync() {
   if (!window.visualViewport) return;
   const vv = window.visualViewport;

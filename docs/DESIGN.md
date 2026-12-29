@@ -88,3 +88,7 @@ Credits on the site are public, so they must be exact.
   frames (`data-script-dx` / `data-script-top` on `.hero__wordmark-for-wrap`, placed by `positionHeroWordmarkFor()`).
   To move one, change those numbers, not a fixed px nudge. The cream outline is a separate copy of the letters behind
   the red ones; keep both copies' letters and delays identical.
+- **The footer sits beneath the page on desktop.** The page slides up off it, and the cream frame's bottom edge rides
+  up with the page (`initFooterUnderlay()` + "Footer underlay" in style.css). It only switches on when the whole footer
+  fits under the nav; phones and short windows keep the footer in the normal flow. The page's length is unchanged, so
+  don't add extra bottom spacing to "make room" for the footer.

@@ -9867,3 +9867,44 @@ body.intro-finished .hero__wordmark-asterisk-wrap.is-respinning {
   overflow: hidden;
   overflow: clip;
 }
+
+/* ===================================================================
+   2026-12-28 Footer underlay (Melody): the footer sits still beneath
+   the page, and the page slides up off it like a sheet to reveal it.
+   The cream window frame travels up with the page's bottom edge, so the
+   frame reads as the edge of the sheet lifting off the footer.
+   Desktop only, and only when the whole footer fits under the nav:
+   initFooterUnderlay() in main.js adds html.footer-underlay and keeps
+   --footer-h (footer height) and --footer-reveal (how far the sheet has
+   lifted, 0 to footer height + margin) up to date on scroll.
+   How: the footer is pinned to the bottom of the screen and clipped from
+   the top, so only the part below the lifting edge shows; body padding
+   keeps the page exactly as long as it was with the footer in the flow.
+   Clipping (not z-index:-1 under the page) keeps the footer's links
+   clickable. Phones and short windows keep the old footer.
+=================================================================== */
+html.footer-underlay body {
+  padding-bottom: calc(var(--page-margin) + var(--footer-h, 50vw));
+}
+html.footer-underlay .site-footer {
+  position: fixed;
+  left: var(--page-margin);
+  right: var(--page-margin);
+  bottom: var(--page-margin);
+  z-index: 80; /* under the frame (89/90) and nav, over the page */
+  clip-path: inset(max(0px, calc(var(--footer-h, 50vw) + var(--page-margin) - var(--footer-reveal, 0px))) 0 0 0);
+}
+html.footer-underlay .viewport-frame {
+  height: calc(var(--real-vh, 100vh) - (var(--nav-height) - 2px) - var(--footer-reveal, 0px));
+}
+/* The phone-toolbar "skirt" under the frame would cover the footer. */
+html.footer-underlay .viewport-frame::after {
+  display: none;
+}
+html.footer-underlay .viewport-frame-patch--bottom-left,
+html.footer-underlay .viewport-frame-patch--bottom-right {
+  top: calc(var(--real-vh, 100vh) - 20px - var(--footer-reveal, 0px));
+}
+html.footer-underlay .viewport-frame-speck {
+  top: calc(var(--real-vh, 100vh) - var(--page-margin) - var(--footer-reveal, 0px));
+}
